@@ -20,6 +20,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { analyzeSubjectTopics } from '@/ai/flows/analyze-subject-topics';
 import { TopicDescription } from '@/lib/topic-descriptions';
+import { generateSummary as generateSummaryClient } from '@/lib/ai-service-client';
 
 // Types for API response
 interface GenerateSummaryResponse {
@@ -153,7 +154,7 @@ export default function ResumenPage() {
           setSubjectBookTitle(res.bookTitle || '');
           // Guardar las descripciones de temas si existen
           if (res.topicDescriptions) {
-            setTopicDescriptions(res.topicDescriptions);
+            setTopicDescriptions(res.topicDescriptions as unknown as Record<string, TopicDescription>);
           } else {
             setTopicDescriptions({});
           }
@@ -232,31 +233,17 @@ export default function ResumenPage() {
         ? topicDescriptions[selectedSubjectTopic].description 
         : undefined;
       
-      const requestBody = {
+      console.log('[Resumen] Usando servicio cliente directo para generar resumen');
+      
+      // Usar el servicio cliente directo (funciona en APK sin servidor)
+      const result = await generateSummaryClient({
         bookTitle: selectedSubject,
         topic: topicForSummary,
-        topicDescription: topicDesc, // Pasar la descripción del tema para orientación
+        topicDescription: topicDesc,
         includeKeyPoints: includeKeyPoints,
         language: currentUiLanguage,
-        course: selectedCourse, // Include course for age-appropriate content
-      };
-      
-      console.log('Sending request to API:', requestBody);
-      
-      const response = await fetch('/api/generate-summary', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(requestBody),
+        course: selectedCourse,
       });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-      }
-
-      const result: GenerateSummaryResponse = await response.json();
       
       if (result && result.summary) {
         setSummaryResult({
@@ -437,18 +424,13 @@ export default function ResumenPage() {
   return (
     <div className="flex flex-col items-center text-center">
       <Card className="w-full max-w-lg shadow-lg">
-        <CardHeader className="items-center">
-          <Newspaper className="w-10 h-10 text-blue-500 dark:text-blue-400 mb-3" />
-          <CardTitle className="text-3xl font-bold font-headline text-center">
-            {translate('summaryPageTitleLine1')}
-            <br />
-            {translate('summaryPageTitleLine2')}
+        <CardHeader className="items-center py-2 pb-1">
+          <CardTitle className="text-base font-bold font-headline text-center flex items-center gap-2">
+            <Newspaper className="w-4 h-4 text-blue-500 dark:text-blue-400" />
+            {translate('summaryPageTitleLine1')} {translate('summaryPageTitleLine2')}
           </CardTitle>
-          <CardDescription className="mt-2 text-muted-foreground max-w-2xl text-center">
-            {translate('summaryPageSub')}
-          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-2 pt-1 pb-3">
           <BookCourseSelector
             selectedCourse={selectedCourse}
             selectedBook={selectedBook}
@@ -482,78 +464,47 @@ export default function ResumenPage() {
 
           {/* Sección automática de temas de cualquier asignatura desde la biblioteca */}
           {selectedSubject && (
-            <div className="space-y-3 p-4 border border-blue-500/30 rounded-lg bg-blue-500/5">
-              <div className="space-y-1">
-                <Label className="text-left block font-semibold text-blue-600 dark:text-blue-400">
-                  <BookOpen className="w-4 h-4 inline mr-2" />
-                  {subjectIcon} {translate('summarySubjectTopicsTitle') || `Temas de ${selectedSubject}`}
-                </Label>
-                {subjectBookTitle && (
-                  <p className="text-left text-xs text-muted-foreground">
-                    📚 {subjectBookTitle}
-                  </p>
-                )}
-              </div>
-
+            <div className="space-y-1 p-2 border border-blue-500/30 rounded bg-blue-500/5">
               {isAnalyzingSubject ? (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  {translate('summaryAnalyzingSubject') || 'Analizando temas de la asignatura...'}
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  Analizando...
                 </div>
               ) : subjectTopics.length > 0 ? (
-                <div className="space-y-2">
-                  <Label className="text-left block text-sm">
-                    {translate('summarySelectTopic') || 'Selecciona un tema para generar el resumen:'}
-                  </Label>
+                <div className="space-y-1">
                   <Select value={selectedSubjectTopic} onValueChange={handleSubjectTopicSelect}>
-                    <SelectTrigger>
-                      <SelectValue placeholder={translate('summaryChooseTopic') || 'Elige un tema…'} />
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="Selecciona tema..." />
                     </SelectTrigger>
                     <SelectContent className="select-accent-blue">
                       {subjectTopics.map((t) => (
-                        <SelectItem key={t} value={t}>
+                        <SelectItem key={t} value={t} className="text-xs">
                           {t}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   
-                  {/* Mostrar descripción del tema seleccionado */}
+                  {/* Descripción compacta */}
                   {selectedSubjectTopic && topicDescriptions[selectedSubjectTopic] && (
-                    <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="text-blue-500">📖</span>
-                        <h4 className="font-semibold text-blue-700 dark:text-blue-300 text-sm">
-                          {translate('topicDescriptionLabel') || 'Descripción:'}
-                        </h4>
-                      </div>
-                      <p className="text-xs text-blue-600 dark:text-blue-400">
-                        {topicDescriptions[selectedSubjectTopic].description}
-                      </p>
-                    </div>
+                    <p className="text-[10px] text-blue-600 dark:text-blue-400 leading-tight p-1 bg-blue-50 dark:bg-blue-900/20 rounded">
+                      📖 {topicDescriptions[selectedSubjectTopic].description}
+                    </p>
                   )}
-                  
-                  <p className="text-left text-xs text-muted-foreground">
-                    💡 {translate('summaryTopicHint') || 'El resumen incluirá definiciones, ejemplos y ejercicios.'}
-                  </p>
                 </div>
-              ) : (
-                <p className="text-left text-xs text-muted-foreground">
-                  {translate('summaryNoTopics') || 'Selecciona un curso y asignatura para ver los temas disponibles.'}
-                </p>
-              )}
+              ) : null}
             </div>
           )}
           
-          <div className="space-y-2">
-            <Label htmlFor="summary-topic-input" className="text-left block">{translate('summaryTopicPlaceholder')}</Label>
-            <Textarea
+          <div className="space-y-1">
+            <Label htmlFor="summary-topic-input" className="text-left block text-xs">{translate('summaryTopicPlaceholder')}</Label>
+          <Textarea
               id="summary-topic-input"
-              rows={3}
+              rows={1}
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              placeholder={!selectedCourse ? (translate('summarySelectCourseFirst') || 'Primero selecciona un curso...') : !selectedSubject ? (translate('summarySelectSubjectFirst') || 'Primero selecciona una asignatura...') : translate('summaryTopicPlaceholder')}
-              className="text-base md:text-sm"
+              placeholder={!selectedCourse ? 'Selecciona curso...' : !selectedSubject ? 'Selecciona asignatura...' : 'Tema específico...'}
+              className="text-xs h-8 min-h-[32px] py-1"
               disabled={!selectedCourse || !selectedSubject}
             />
           </div>
@@ -565,7 +516,7 @@ export default function ResumenPage() {
               onCheckedChange={(checked) => setIncludeKeyPoints(Boolean(checked))}
               disabled={!selectedCourse || !selectedSubject}
             />
-            <Label htmlFor="include-key-points" className={cn("text-sm font-medium", (!selectedCourse || !selectedSubject) && "text-muted-foreground")}>
+            <Label htmlFor="include-key-points" className={cn("text-xs font-medium", (!selectedCourse || !selectedSubject) && "text-muted-foreground")}>
               {translate('summaryIncludeKeyPointsShort')}
             </Label>
           </div>
@@ -573,7 +524,7 @@ export default function ResumenPage() {
             onClick={handleGenerateSummary}
             disabled={isLoading || !selectedCourse || !selectedSubject || !topic.trim()}
             className={cn(
-              "w-full font-semibold py-3 text-base md:text-sm home-card-button-blue",
+              "w-1/2 mx-auto font-semibold py-1 text-[10px] home-card-button-blue",
               "hover:brightness-110 hover:shadow-lg hover:scale-105 transition-all duration-200"
             )}
           >
@@ -629,21 +580,21 @@ export default function ResumenPage() {
              <div className="mt-4 pt-6 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <Button
                 onClick={handleDownloadPdf}
-                className="font-semibold py-2 px-6 rounded-lg transition-colors home-card-button-blue text-xs sm:text-sm"
+                className="font-semibold py-1.5 px-4 rounded-lg transition-colors home-card-button-blue text-[10px] sm:text-xs"
               >
                 <Download className="mr-2 h-4 w-4" /> {translate('summaryActionDownloadPdf')}
               </Button>
-              <Button asChild className="font-semibold py-2 px-6 rounded-lg transition-colors home-card-button-yellow text-xs sm:text-sm">
+              <Button asChild className="font-semibold py-1.5 px-4 rounded-lg transition-colors home-card-button-yellow text-[10px] sm:text-xs">
                 <Link href="/dashboard/mapa-mental">
                   <Network className="mr-2 h-4 w-4" /> {translate('summaryActionCreateMap')}
                 </Link>
               </Button>
-              <Button asChild className="font-semibold py-2 px-6 rounded-lg transition-colors home-card-button-cyan text-xs sm:text-sm">
+              <Button asChild className="font-semibold py-1.5 px-4 rounded-lg transition-colors home-card-button-cyan text-[10px] sm:text-xs">
                 <Link href="/dashboard/cuestionario">
                   <FileQuestion className="mr-2 h-4 w-4" /> {translate('summaryActionCreateQuiz')}
                 </Link>
               </Button>
-              <Button asChild className="font-semibold py-2 px-6 rounded-lg transition-colors home-card-button-purple text-xs sm:text-sm">
+              <Button asChild className="font-semibold py-1.5 px-4 rounded-lg transition-colors home-card-button-purple text-[10px] sm:text-xs">
                 <Link href="/dashboard/evaluacion">
                   <ClipboardList className="mr-2 h-4 w-4" /> {translate('summaryActionCreateEval')}
                 </Link>

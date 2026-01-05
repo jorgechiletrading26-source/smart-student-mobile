@@ -1,7 +1,9 @@
 /** @type {import("next").NextConfig} */
 const nextConfig = {
   output: "export",
-  trailingSlash: true,
+  // IMPORTANT: Removed trailingSlash to avoid API route redirects
+  // trailingSlash: true,
+  skipTrailingSlashRedirect: true,
   typescript: {
     ignoreBuildErrors: true,
   },

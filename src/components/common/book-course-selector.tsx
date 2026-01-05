@@ -750,7 +750,7 @@ export function BookCourseSelector({
   return (
     <>
       <Select onValueChange={onCourseChange} value={selectedCourse}>
-        <SelectTrigger className="w-full py-3 text-base md:text-sm">
+        <SelectTrigger className="w-full py-2 text-sm h-9">
           <SelectValue placeholder={translate('selectCourse')} />
         </SelectTrigger>
         <SelectContent className={accentClass}>
@@ -774,7 +774,7 @@ export function BookCourseSelector({
           value={selectedSubject}
       disabled={!selectedCourse || availableSubjects.length === 0}
         >
-          <SelectTrigger className="w-full py-3 text-base md:text-sm">
+          <SelectTrigger className="w-full py-2 text-sm h-9">
             <SelectValue placeholder={translate('selectSubject')} />
           </SelectTrigger>
           <SelectContent className={accentClass}>
@@ -789,7 +789,7 @@ export function BookCourseSelector({
 
       {showBookSelector && (
         <Select onValueChange={onBookChange} value={selectedBook} disabled={!selectedCourse || booksForCourse.length === 0 || (showSubjectSelector && user?.role === 'teacher' && !selectedSubject)}>
-          <SelectTrigger className="w-full py-3 text-base md:text-sm">
+          <SelectTrigger className="w-full py-2 text-sm h-9">
             <SelectValue placeholder={translate('selectBook')} />
           </SelectTrigger>
           <SelectContent className={accentClass}>

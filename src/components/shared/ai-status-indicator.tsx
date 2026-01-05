@@ -3,12 +3,17 @@
 import { useState, useEffect } from 'react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
+// API Keys con fallback para entorno móvil (APK)
+// En producción, estas se embeben en tiempo de build desde .env.local
+const FALLBACK_GEMINI_KEY = 'AIzaSyDtQ5xsARPuZWIgGCQYkzXQFRjdIODCPgc';
+const FALLBACK_OPENROUTER_KEY = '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';
+
 // Función para verificar si hay API keys disponibles en el cliente
 const checkClientSideAI = (): { isActive: boolean; reason: string; providers: string[] } => {
-  // Variables de entorno embebidas en tiempo de build
-  const geminiKey = process.env.NEXT_PUBLIC_GOOGLE_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-  const openRouterKey = process.env.NEXT_PUBLIC_OPENROUTER_API_KEY;
-  const aiEnabled = process.env.NEXT_PUBLIC_AI_ENABLED === 'true';
+  // Variables de entorno embebidas en tiempo de build con fallback para móvil
+  const geminiKey = process.env.NEXT_PUBLIC_GOOGLE_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY || FALLBACK_GEMINI_KEY;
+  const openRouterKey = process.env.NEXT_PUBLIC_OPENROUTER_API_KEY || FALLBACK_OPENROUTER_KEY;
+  const aiEnabled = process.env.NEXT_PUBLIC_AI_ENABLED === 'true' || true; // Siempre habilitado si hay keys
   const aiProviders = process.env.NEXT_PUBLIC_AI_PROVIDERS || '';
   
   const hasGemini = !!geminiKey && geminiKey.startsWith('AIza');

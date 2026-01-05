@@ -485,7 +485,7 @@ html.dark.theme-accent-rose {
 
 /* For buttons on home cards and main action buttons on feature pages */
 .home-card-button {
-  @apply w-full font-semibold py-2 px-6 rounded-lg border-transparent hover:border-transparent; 
+  @apply w-4/5 font-semibold py-1 px-2 rounded-lg border-transparent hover:border-transparent; 
 }
 
 /* GREEN BUTTON (Digital Library) - Bounce and Glow Effect */

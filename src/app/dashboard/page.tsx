@@ -1612,7 +1612,7 @@ export default function DashboardHomePage() {
             asChild
             size="sm"
             className={cn(
-              "home-card-button text-xs h-7",
+              "home-card-button text-[10px] h-5",
               getButtonColorClass(card.colorClass),
               "hover:shadow-lg transition-shadow duration-200"
             )}
@@ -1663,7 +1663,7 @@ export default function DashboardHomePage() {
             asChild
             size="sm"
             className={cn(
-              "home-card-button text-xs h-7",
+              "home-card-button text-[10px] h-5",
               getButtonColorClass(card.colorClass),
               "hover:shadow-lg transition-shadow duration-200"
             )}
@@ -1866,7 +1866,7 @@ export default function DashboardHomePage() {
                   asChild
                   size="sm"
                   className={cn(
-                    "home-card-button text-xs h-7",
+                    "home-card-button text-[10px] h-5",
                     getButtonColorClass(card.colorClass),
                     "hover:shadow-lg transition-shadow duration-200"
                   )}
@@ -1902,7 +1902,7 @@ export default function DashboardHomePage() {
                   asChild
                   size="sm"
                   className={cn(
-                    "home-card-button text-xs h-7",
+                    "home-card-button text-[10px] h-5",
                     getButtonColorClass(card.colorClass),
                     "hover:shadow-lg transition-shadow duration-200"
                   )}
