@@ -10,17 +10,19 @@ const config: CapacitorConfig = {
   plugins: {
     SplashScreen: {
       launchShowDuration: 2000,
-      backgroundColor: "#4F46E5",
+      backgroundColor: "#1a1a2e",
       showSpinner: true,
       spinnerColor: "#FFFFFF",
     },
     StatusBar: {
-      style: "LIGHT",
-      backgroundColor: "#4F46E5",
+      style: "DARK",
+      backgroundColor: "#1a1a2e",
+      overlaysWebView: false,
     },
   },
   android: {
     allowMixedContent: true,
+    backgroundColor: "#1a1a2e",
   },
   ios: {
     contentInset: "automatic",

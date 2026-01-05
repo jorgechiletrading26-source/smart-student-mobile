@@ -12,7 +12,7 @@ export default function LanguageToggle() {
       variant="outline"
       size="sm"
       onClick={toggleLanguage}
-      className="w-10 px-0 text-foreground bg-transparent hover:bg-sky-500 hover:text-white hover:border-sky-500"
+      className="w-7 h-7 px-0 text-xs text-foreground bg-transparent hover:bg-sky-500 hover:text-white hover:border-sky-500"
       aria-label={language === 'es' ? "Switch to English" : "Cambiar a Español"}
     >
       {language.toUpperCase()}

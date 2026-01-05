@@ -1557,7 +1557,7 @@ export default function DashboardHomePage() {
     if (!card) return null;
     return (
       <Card key={card.titleKey} className={`flex flex-col text-center shadow-sm hover:shadow-lg transition-shadow duration-300 ${getBorderColorClass(card.colorClass)}`}>
-        <CardHeader className="items-center relative">
+        <CardHeader className="items-center relative p-2 pb-1">
           {card.showBadge && card.titleKey === 'cardTasksTitle' && (
             (() => {
               let totalTaskCount;
@@ -1603,18 +1603,16 @@ export default function DashboardHomePage() {
               {unreadCommunicationsCount > 99 ? '99+' : unreadCommunicationsCount}
             </Badge>
           )}
-          <card.icon className={`w-10 h-10 mb-3 ${getIconColorClass(card.colorClass)}`} />
-          <CardTitle className="text-lg font-semibold font-headline">{translate(card.titleKey)}</CardTitle>
+          <card.icon className={`w-5 h-5 ${getIconColorClass(card.colorClass)}`} />
+          <CardTitle className="text-[11px] font-semibold font-headline mt-1">{translate(card.titleKey)}</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col flex-grow">
-          <CardDescription className="text-sm mb-4 flex-grow">
-            {translate(card.descKey)}
-          </CardDescription>
+        <CardContent className="p-2 pt-0">
           <Button
             variant="outline"
             asChild
+            size="sm"
             className={cn(
-              "home-card-button",
+              "home-card-button text-xs h-7",
               getButtonColorClass(card.colorClass),
               "hover:shadow-lg transition-shadow duration-200"
             )}
@@ -1647,7 +1645,7 @@ export default function DashboardHomePage() {
                 : 'border-gray-200 dark:border-gray-800'
         }`}
       >
-        <CardHeader className="items-center relative">
+        <CardHeader className="items-center relative p-2 pb-1">
           {card.showBadge && card.titleKey === 'cardAttendanceTitle' && pendingAttendanceCount > 0 && (
             <Badge 
               className="absolute -top-2 -right-2 bg-red-500 text-white hover:bg-red-600 text-xs px-2 rounded-full"
@@ -1656,20 +1654,17 @@ export default function DashboardHomePage() {
               {pendingAttendanceCount > 99 ? '99+' : pendingAttendanceCount}
             </Badge>
           )}
-          <card.icon className={`w-10 h-10 mb-3 ${getIconColorClass(card.colorClass)}`} />
-          <CardTitle className="text-lg font-semibold font-headline">{translate(card.titleKey)}</CardTitle>
+          <card.icon className={`w-5 h-5 ${getIconColorClass(card.colorClass)}`} />
+          <CardTitle className="text-[11px] font-semibold font-headline mt-1">{translate(card.titleKey)}</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col flex-grow">
-          <CardDescription className="text-sm mb-4 flex-grow">
-            {translate(card.descKey)}
-          </CardDescription>
-      <Button
+        <CardContent className="p-2 pt-0">
+          <Button
             variant="outline"
             asChild
+            size="sm"
             className={cn(
-              "home-card-button",
-        // Mantener color característico; el efecto (sombra/escala) se replica en CSS de la clase stats
-        getButtonColorClass(card.colorClass),
+              "home-card-button text-xs h-7",
+              getButtonColorClass(card.colorClass),
               "hover:shadow-lg transition-shadow duration-200"
             )}
           >
@@ -1681,39 +1676,37 @@ export default function DashboardHomePage() {
   };
 
   return (
-    <div className="space-y-8">
-      <div className="mb-4">
+    <div className="space-y-6">
+      <div className="mb-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center justify-start gap-3">
-            <h1 className="text-3xl font-bold text-foreground font-headline">
+          <div className="flex items-center justify-start gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground font-headline">
               {translate('welcomeMessage', { 
                 name: user?.displayName 
                   ? user.displayName.charAt(0).toUpperCase() + user.displayName.slice(1).toLowerCase()
                   : 'Usuario' 
               })}
             </h1>
-            <Home className="w-8 h-8 text-foreground" />
           </div>
           {user && (
             <div className="flex items-center gap-3">
-              {/* User Role Badge */}
-              <Badge className={cn("text-xs font-medium px-2 py-1 inline-flex items-center gap-1.5", getRoleBadgeColor(user.role))}>
+              {/* User Role Badge - Solo ícono */}
+              <Badge 
+                className={cn("text-xs font-medium px-1.5 py-1 inline-flex items-center justify-center", getRoleBadgeColor(user.role))}
+                title={user.role === 'admin' ? translate('adminRole') : user.role === 'teacher' ? translate('teacherRole') : user.role === 'student' ? translate('studentRole') : translate('guardianRole')}
+              >
                 {user.role === 'admin' && (
-                  <Crown className="w-3 h-3 text-red-700 dark:text-red-400 flex-shrink-0" />
+                  <Crown className="w-4 h-4 text-red-700 dark:text-red-400 flex-shrink-0" />
                 )}
                 {user.role === 'teacher' && (
-                  <Shield className="w-3 h-3 text-blue-700 dark:text-blue-400 flex-shrink-0" />
+                  <Shield className="w-4 h-4 text-blue-700 dark:text-blue-400 flex-shrink-0" />
                 )}
                 {user.role === 'student' && (
-                  <GraduationCap className="w-3 h-3 text-green-500 dark:text-green-400 flex-shrink-0" />
+                  <GraduationCap className="w-4 h-4 text-green-500 dark:text-green-400 flex-shrink-0" />
                 )}
                 {user.role === 'guardian' && (
-                  <Users className="w-3 h-3 text-purple-700 dark:text-purple-400 flex-shrink-0" />
+                  <Users className="w-4 h-4 text-purple-700 dark:text-purple-400 flex-shrink-0" />
                 )}
-                {user.role === 'admin' && translate('adminRole')}
-                {user.role === 'teacher' && translate('teacherRole')}
-                {user.role === 'student' && translate('studentRole')}
-                {user.role === 'guardian' && translate('guardianRole')}
               </Badge>
               {/* Notification Panel */}
               <NotificationsPanel count={
@@ -1799,21 +1792,21 @@ export default function DashboardHomePage() {
       {user?.role === 'teacher' ? (
         <>
           {/* Fila 1: Libros, Resúmenes, Mapa, Cuestionario, Evaluación */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
             {['cardBooksTitle','cardSummaryTitle','cardMapTitle','cardQuizTitle','cardEvalTitle']
               .map(key => featureCards.find(c => c.titleKey === key))
               .map(card => renderFeatureCard(card))}
           </div>
 
           {/* Fila 2: Tareas, Pruebas, Slides (mismas dimensiones que Libros) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
             {['cardTasksTitle','cardTestsTitle','cardSlidesTitle']
               .map(key => featureCards.find(c => c.titleKey === key))
               .map(card => renderFeatureCard(card))}
           </div>
 
           {/* Fila 3: Comunicaciones, Asistencia, Estadística (mismas dimensiones que Libros) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
             {/* Comunicaciones (desde featureCards) */}
             {renderFeatureCard(featureCards.find(c => c.titleKey === 'cardCommunicationsStudentTitle'))}
             {/* Asistencia y Estadísticas (desde teacherCards) */}
@@ -1824,7 +1817,7 @@ export default function DashboardHomePage() {
           </div>
         </>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
           {featureCards
             .filter(card => {
               if (card.titleKey === 'cardCommunicationsStudentTitle' && user?.role === 'admin') {
@@ -1855,7 +1848,7 @@ export default function DashboardHomePage() {
               key={card.titleKey} 
               className={`flex flex-col text-center shadow-sm hover:shadow-lg transition-shadow duration-300 ${getBorderColorClass(card.colorClass)}`}
             >
-              <CardHeader className="items-center relative">
+              <CardHeader className="items-center relative p-2 pb-1">
                 {card.showBadge && card.titleKey === 'cardPasswordRequestsTitle' && pendingPasswordRequestsCount > 0 && (
                   <Badge 
                     className="absolute -top-2 -right-2 bg-red-500 text-white hover:bg-red-600 text-xs px-2 rounded-full"
@@ -1864,18 +1857,16 @@ export default function DashboardHomePage() {
                     {pendingPasswordRequestsCount > 99 ? '99+' : pendingPasswordRequestsCount}
                   </Badge>
                 )}
-                <card.icon className={`w-10 h-10 mb-3 ${getIconColorClass(card.colorClass)}`} />
-                <CardTitle className="text-lg font-semibold font-headline">{translate(card.titleKey)}</CardTitle>
+                <card.icon className={`w-5 h-5 ${getIconColorClass(card.colorClass)}`} />
+                <CardTitle className="text-[11px] font-semibold font-headline mt-1">{translate(card.titleKey)}</CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col flex-grow">
-                <CardDescription className="text-sm mb-4 flex-grow">
-                  {translate(card.descKey)}
-                </CardDescription>
+              <CardContent className="p-2 pt-0">
                 <Button
                   variant="outline"
                   asChild
+                  size="sm"
                   className={cn(
-                    "home-card-button",
+                    "home-card-button text-xs h-7",
                     getButtonColorClass(card.colorClass),
                     "hover:shadow-lg transition-shadow duration-200"
                   )}
@@ -1892,7 +1883,7 @@ export default function DashboardHomePage() {
               key={card.titleKey} 
               className={`flex flex-col text-center shadow-sm hover:shadow-lg transition-shadow duration-300 ${getBorderColorClass(card.colorClass)}`}
             >
-              <CardHeader className="items-center relative">
+              <CardHeader className="items-center relative p-2 pb-1">
                 {/* Badge de comunicaciones no leídas para apoderados - Mismo estilo que estudiante */}
                 {card.titleKey === 'cardCommunicationsStudentTitle' && unreadCommunicationsCount > 0 && (
                   <Badge 
@@ -1902,18 +1893,16 @@ export default function DashboardHomePage() {
                     {unreadCommunicationsCount > 99 ? '99+' : unreadCommunicationsCount}
                   </Badge>
                 )}
-                <card.icon className={`w-10 h-10 mb-3 ${getIconColorClass(card.colorClass)}`} />
-                <CardTitle className="text-lg font-semibold font-headline">{translate(card.titleKey)}</CardTitle>
+                <card.icon className={`w-5 h-5 ${getIconColorClass(card.colorClass)}`} />
+                <CardTitle className="text-[11px] font-semibold font-headline mt-1">{translate(card.titleKey)}</CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col flex-grow">
-                <CardDescription className="text-sm mb-4 flex-grow">
-                  {translate(card.descKey)}
-                </CardDescription>
+              <CardContent className="p-2 pt-0">
                 <Button
                   variant="outline"
                   asChild
+                  size="sm"
                   className={cn(
-                    "home-card-button",
+                    "home-card-button text-xs h-7",
                     getButtonColorClass(card.colorClass),
                     "hover:shadow-lg transition-shadow duration-200"
                   )}

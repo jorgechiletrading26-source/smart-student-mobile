@@ -77,21 +77,21 @@ export function UserRoleBadge() {
   return (
     <Badge 
       variant={badgeVariant}
-      className={`${badgeClassName} text-xs font-medium px-2 py-1 hidden sm:inline-flex items-center gap-1.5`}
+      className={`${badgeClassName} text-xs font-medium px-1.5 py-1 hidden sm:inline-flex items-center justify-center`}
+      title={translate(config.labelKey)}
     >
       {user.role === 'admin' && (
-        <Crown className="w-3 h-3 text-red-700 flex-shrink-0" />
+        <Crown className="w-4 h-4 text-red-700 flex-shrink-0" />
       )}
       {user.role === 'teacher' && (
-        <Shield className="w-3 h-3 text-blue-700 dark:text-blue-400 flex-shrink-0" />
+        <Shield className="w-4 h-4 text-blue-700 dark:text-blue-400 flex-shrink-0" />
       )}
       {(user.role === 'student' || user.role === 'estudiante') && (
-        <GraduationCap className="w-3 h-3 text-green-700 dark:text-green-400 flex-shrink-0" />
+        <GraduationCap className="w-4 h-4 text-green-700 dark:text-green-400 flex-shrink-0" />
       )}
       {user.role === 'guardian' && (
-        <Users className="w-3 h-3 text-purple-700 dark:text-purple-400 flex-shrink-0" />
+        <Users className="w-4 h-4 text-purple-700 dark:text-purple-400 flex-shrink-0" />
       )}
-      {translate(config.labelKey)}
     </Badge>
   );
 }

@@ -6,6 +6,7 @@ import { ThemeProvider } from './theme-context';
 import { LanguageProvider } from './language-context';
 import { AppDataProvider } from './app-data-context';
 import { NotificationSyncProvider } from './notification-sync-context';
+import AppWrapper from '@/components/shared/app-wrapper';
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
@@ -14,7 +15,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         <AppDataProvider>
           <AuthProvider>
             <NotificationSyncProvider>
-              {children}
+              <AppWrapper>
+                {children}
+              </AppWrapper>
             </NotificationSyncProvider>
           </AuthProvider>
         </AppDataProvider>

@@ -10,8 +10,8 @@ export default function LoginPage() {
   const { translate } = useLanguage();
 
   return (
-    <div className="bg-background text-foreground min-h-screen">
-      <div className="absolute top-4 right-4 flex items-center space-x-4">
+    <div className="bg-background text-foreground min-h-screen" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+      <div className="absolute right-4 flex items-center space-x-3 z-50" style={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}>
         <LanguageToggle />
         <ThemeToggle />
       </div>
@@ -20,14 +20,14 @@ export default function LoginPage() {
         <div className="mb-8">
           <div className="flex items-center justify-center gap-3"> {/* Aligns text-block and logo */}
             <div className="flex flex-col text-center"> {/* Stacks title and slogan vertically, centered */}
-              <h1 className="text-3xl font-bold text-foreground font-headline">SMART STUDENT</h1>
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground font-headline">SMART STUDENT</h1>
               {/* Slogan is centered relative to "SMART STUDENT" due to text-center */}
-              <p className="text-muted-foreground">{translate('appSlogan')}</p>
+              <p className="text-sm sm:text-base text-muted-foreground">{translate('appSlogan')}</p>
             </div>
             <img 
-              src="/favicon.ico" 
+              src="/graduation-cap.svg" 
               alt="SMART STUDENT" 
-              className="w-10 h-10"
+              className="w-8 h-8 sm:w-10 sm:h-10"
             /> {/* Logo moved to the right */}
           </div>
         </div>

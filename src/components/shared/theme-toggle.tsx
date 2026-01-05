@@ -16,8 +16,7 @@ export default function ThemeToggle() {
   if (!mounted) {
     // Return a div that occupies roughly the same space as the Switch
     // to prevent layout shift during hydration.
-    // Shadcn Switch is w-11 (2.75rem ~ 44px) h-6 (1.5rem ~ 24px).
-    return <div style={{ width: '44px', height: '24px' }} aria-hidden="true" />;
+    return <div style={{ width: '28px', height: '16px' }} aria-hidden="true" />;
   }
 
   // Determine the checked state based on the current theme.
@@ -29,6 +28,7 @@ export default function ThemeToggle() {
       checked={isDarkMode}
       onCheckedChange={(checked) => setTheme(checked ? 'dark' : 'light')}
       aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+      className="scale-75 origin-center"
     />
   );
 }
