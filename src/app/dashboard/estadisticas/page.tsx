@@ -10215,13 +10215,10 @@ export default function TeacherStatisticsPage() {
   // Función para generar insights con IA de Google
   const generateAIInsights = useCallback(async (statsData: any, studentData: any, kpisData: any, courses: any[] = [], sections: any[] = []) => {
     try {
-      // Usar configuración centralizada con fallback para móvil
-      const apiKey = process.env.NEXT_PUBLIC_GOOGLE_API_KEY || 
-                     process.env.NEXT_PUBLIC_GEMINI_API_KEY || 
-                     'AIzaSyDtQ5xsARPuZWIgGCQYkzXQFRjdIODCPgc'; // Fallback para APK móvil
+      const apiKey = process.env.NEXT_PUBLIC_GOOGLE_API_KEY;
       
       
-      if (!apiKey || !apiKey.startsWith('AIza')) {
+      if (!apiKey) {
         console.warn('API Key de Google no configurada, usando insights básicos');
         return generateFallbackInsights(statsData, studentData, kpisData);
       }

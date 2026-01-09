@@ -32,15 +32,15 @@ export default function LoginForm() {
   };
 
   return (
-    <Card className="w-full max-w-[200px] shadow-lg">
-      <CardHeader className="text-center py-1.5 px-2">
-        <CardTitle className="text-lg font-headline">{translate('loginTitle')}</CardTitle>
-        <CardDescription className="text-[10px]">{translate('loginAccess')}</CardDescription>
+    <Card className="w-full max-w-sm shadow-xl">
+      <CardHeader className="text-center">
+        <CardTitle className="text-2xl font-headline">{translate('loginTitle')}</CardTitle>
+        <CardDescription>{translate('loginAccess')}</CardDescription>
       </CardHeader>
-      <CardContent className="px-3 pb-3">
-        <form onSubmit={handleSubmit} className="space-y-2">
-          <div className="space-y-0.5">
-            <Label htmlFor="username" className="text-xs">{translate('loginUserPlaceholder')}</Label>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="space-y-2">
+            <Label htmlFor="username">{translate('loginUserPlaceholder')}</Label>
             <Input
               id="username"
               type="text"
@@ -48,11 +48,11 @@ export default function LoginForm() {
               onChange={(e) => setUsername(e.target.value)}
               placeholder={translate('loginUserPlaceholder')}
               required
-              className="text-xs h-7"
+              className="text-base md:text-sm"
             />
           </div>
-          <div className="space-y-0.5">
-            <Label htmlFor="password" className="text-xs">{translate('loginPassPlaceholder')}</Label>
+          <div className="space-y-2">
+            <Label htmlFor="password">{translate('loginPassPlaceholder')}</Label>
             <Input
               id="password"
               type="password"
@@ -60,14 +60,14 @@ export default function LoginForm() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder={translate('loginPassPlaceholder')}
               required
-              className="text-xs h-7"
+              className="text-base md:text-sm"
             />
           </div>
-          {error && <p className="text-[10px] font-medium text-destructive text-center">{error}</p>}
+          {error && <p className="text-sm font-medium text-destructive text-center">{error}</p>}
           <Button 
             type="submit" 
             className={cn(
-              "w-full font-bold bg-sky-500 hover:bg-sky-600 text-white h-7 text-xs",
+              "w-full font-bold bg-sky-500 hover:bg-sky-600 text-white",
               "hover:brightness-110 hover:shadow-lg hover:scale-105 transition-all duration-200"
             )}
             disabled={isSubmitting}
@@ -77,7 +77,7 @@ export default function LoginForm() {
         </form>
         <button 
           onClick={() => setShowForgotPasswordDialog(true)}
-          className="w-full text-center mt-2 text-[10px] text-foreground hover:underline bg-transparent border-none cursor-pointer"
+          className="w-full text-center mt-6 text-sm text-foreground hover:underline bg-transparent border-none cursor-pointer"
         >
           {translate('loginForgot')}
         </button>

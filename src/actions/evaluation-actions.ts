@@ -1,71 +1,149 @@
-// Stub para versión móvil - evaluation-actions
+'use server';
 
-export interface EvaluationInput {
-  topic: string;
-  subject: string;
-  grade: string;
-  type?: string;
-  numberOfQuestions?: number;
-}
+import { generateEvaluationContent as generateEvaluationFlow } from '@/ai/flows/generate-evaluation-content';
 
-export interface EvaluationQuestion {
-  id: string;
-  question: string;
-  type: string;
-  options?: string[];
-  correctAnswer?: string;
-  points: number;
-}
-
-export interface Evaluation {
-  id: string;
-  title: string;
-  instructions: string;
-  questions: EvaluationQuestion[];
-  totalPoints: number;
-}
-
-export interface EvaluationResult {
+export interface EvaluationSubmissionInput {
+  taskId: string;
+  studentId: string;
+  studentName: string;
+  answers: any[];
   score: number;
-  total: number;
-  percentage: number;
-  feedback: string;
+  totalQuestions: number;
+  completionPercentage: number;
+  timeSpent: number;
+  evaluationTitle: string;
+  course: string;
+  subject: string;
+  topic: string;
 }
 
-export async function generateEvaluationAction(input: EvaluationInput): Promise<Evaluation> {
-  console.log("[Mobile] generateEvaluationAction called with:", input);
-  return {
-    id: "eval-" + Date.now(),
-    title: `Evaluación de ${input.topic}`,
-    instructions: "Responde las siguientes preguntas cuidadosamente",
-    questions: [
-      {
-        id: "q1",
-        question: "Pregunta de ejemplo sobre " + input.topic,
-        type: "multiple_choice",
-        options: ["Opción A", "Opción B", "Opción C", "Opción D"],
-        correctAnswer: "A",
-        points: 10
-      }
-    ],
-    totalPoints: 10
-  };
+export interface EvaluationSubmissionOutput {
+  success: boolean;
+  submissionId: string;
+  completionPercentage: number;
+  message: string;
+  submissionData?: any;
 }
 
-export async function submitEvaluationAction(
-  evaluationId: string, 
-  answers: Record<string, string>
-): Promise<EvaluationResult> {
-  console.log("[Mobile] submitEvaluationAction called:", { evaluationId, answers });
-  return {
-    score: 8,
-    total: 10,
-    percentage: 80,
-    feedback: "¡Buen trabajo! Has respondido correctamente la mayoría de las preguntas."
-  };
+export interface EvaluationGenerationInput {
+  bookTitle: string;
+  topic: string;
+  topicDescription?: string;
+  language: 'es' | 'en';
+  questionCount?: number;
+  timeLimit?: number;
+  course?: string;
 }
 
-export async function generateEvaluation(input: EvaluationInput): Promise<Evaluation> {
-  return generateEvaluationAction(input);
+export interface EvaluationGenerationOutput {
+  evaluationTitle: string;
+  questions: any[];
 }
 
+/**
+ * Server action para generar contenido de evaluación
+ */
+export async function generateEvaluationAction(input: EvaluationGenerationInput): Promise<EvaluationGenerationOutput> {
+  try {
+    console.log('📝 Server Action generateEvaluationAction called with:', input);
+    console.log('🌍 Server Action received language:', input.language);
+    
+    const result = await generateEvaluationFlow(input);
+    
+    console.log('✅ Evaluation generated successfully');
+    return result;
+    
+  } catch (error) {
+    console.error('❌ Error in generateEvaluationAction:', error);
+    throw new Error(`Failed to generate evaluation: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
+
+/**
+ * Server action para enviar una evaluación completada por el estudiante
+ */
+export async function submitEvaluationAction(input: EvaluationSubmissionInput): Promise<EvaluationSubmissionOutput> {
+  try {
+    console.log('📤 Server Action submitEvaluationAction called with:', {
+      taskId: input.taskId,
+      studentId: input.studentId,
+      score: input.score,
+      completionPercentage: input.completionPercentage
+    });
+
+    // Generar ID único para la entrega
+    const submissionId = `submission_${input.taskId}_${input.studentId}_${Date.now()}`;
+    
+    // En el lado del servidor, solo validamos y registramos la información
+    // El cliente se encargará de actualizar el localStorage
+    
+    // Crear nueva submission data para retornar al cliente
+    const newSubmission = {
+      id: submissionId,
+      taskId: input.taskId,
+      studentId: input.studentId,
+      studentName: input.studentName,
+      submissionDate: new Date().toISOString(),
+      answers: input.answers,
+      score: input.score,
+      totalQuestions: input.totalQuestions,
+      completionPercentage: input.completionPercentage,
+      timeSpent: input.timeSpent,
+      evaluationTitle: input.evaluationTitle,
+      course: input.course,
+      subject: input.subject,
+      topic: input.topic,
+      status: 'completed',
+      type: 'evaluation'
+    };
+
+    console.log('✅ Evaluation data processed successfully on server:', {
+      submissionId,
+      completionPercentage: input.completionPercentage,
+      score: input.score
+    });
+
+    // Retornar datos para que el cliente actualice el localStorage
+    return {
+      success: true,
+      submissionId,
+      completionPercentage: input.completionPercentage,
+      message: input.completionPercentage >= 70 
+        ? '¡Excelente trabajo! Has completado la evaluación exitosamente.' 
+        : 'Evaluación completada. ¡Sigue practicando para mejorar!',
+      submissionData: newSubmission
+    };
+    
+  } catch (error) {
+    console.error('❌ Error in submitEvaluationAction:', error);
+    throw new Error(`Failed to submit evaluation: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
+
+/**
+ * Server action para obtener el estado de una evaluación específica
+ */
+export async function getEvaluationStatusAction(taskId: string, studentId: string) {
+  try {
+    const userTasksKey = `userTasks_${studentId}`;
+    const userTasks = JSON.parse(localStorage.getItem(userTasksKey) || '[]');
+    
+    const task = userTasks.find((task: any) => task.id === taskId);
+    
+    if (!task) {
+      return { found: false, status: null };
+    }
+
+    return {
+      found: true,
+      status: task.status,
+      completedAt: task.completedAt,
+      score: task.score,
+      completionPercentage: task.completionPercentage
+    };
+    
+  } catch (error) {
+    console.error('❌ Error in getEvaluationStatusAction:', error);
+    throw new Error(`Failed to get evaluation status: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}

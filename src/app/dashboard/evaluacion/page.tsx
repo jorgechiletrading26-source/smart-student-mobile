@@ -10,9 +10,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { ClipboardList, PlayCircle, ChevronLeft, ChevronRight, PartyPopper, Award, Timer, BookOpen, Loader2 } from 'lucide-react';
 import { BookCourseSelector } from '@/components/common/book-course-selector';
-import { generateEvaluation as generateEvaluationClient, type EvaluationRequest } from '@/lib/ai-service-client';
+import { generateEvaluationContent, type EvaluationQuestion } from '@/ai/flows/generate-evaluation-content';
 import { analyzeSubjectTopics } from '@/ai/flows/analyze-subject-topics';
 import { TopicDescription } from '@/lib/topic-descriptions';
+import { submitEvaluationAction, generateEvaluationAction } from '@/actions/evaluation-actions';
 import { useToast } from "@/hooks/use-toast";
 import { useAIProgress } from "@/hooks/use-ai-progress";
 import { cn } from '@/lib/utils';
@@ -21,19 +22,6 @@ import { Label } from '@/components/ui/label';
 import type { EvaluationHistoryItem } from '@/lib/types';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { TaskNotificationManager } from '@/lib/notifications'; 
-
-// Type para compatibilidad con el flow anterior
-export interface EvaluationQuestion {
-  id?: string;
-  question: string;
-  type: 'TRUE_FALSE' | 'MULTIPLE_CHOICE' | 'MULTIPLE_SELECTION';
-  options?: string[];
-  correctAnswer?: boolean;
-  correctAnswerIndex?: number;
-  correctAnswerIndices?: number[];
-  explanation?: string;
-  points?: number;
-} 
 
 type UserAnswer = boolean | number | number[] | null; 
 
@@ -188,7 +176,7 @@ export default function EvaluacionPage() {
           setSubjectBookTitle(res.bookTitle || '');
           // Guardar las descripciones de temas si existen
           if (res.topicDescriptions) {
-            setTopicDescriptions(res.topicDescriptions as unknown as Record<string, TopicDescription>);
+            setTopicDescriptions(res.topicDescriptions);
           } else {
             setTopicDescriptions({});
           }
@@ -437,68 +425,106 @@ export default function EvaluacionPage() {
       totalQuestions: totalQuestions,
     };
 
-    try {
-      // Use user-specific localStorage key
-      const historyKey = `evaluationHistory_${user.username}`;
-      const existingHistoryString = localStorage.getItem(historyKey);
-      const existingHistory: EvaluationHistoryItem[] = existingHistoryString ? JSON.parse(existingHistoryString) : [];
-      
-      // Add new item and limit to last 50 evaluations to prevent quota exceeded
-      const updatedHistory = [newHistoryItem, ...existingHistory].slice(0, 50);
-      
-      localStorage.setItem(historyKey, JSON.stringify(updatedHistory));
-      console.log(`✅ Evaluation history saved. Total items: ${updatedHistory.length}`);
-    } catch (error) {
-      console.error("Failed to save evaluation history:", error);
-      
-      // If quota exceeded, try to clear old data and save again
-      if (error instanceof Error && error.name === 'QuotaExceededError') {
-        try {
-          console.warn('🚨 LocalStorage quota exceeded. Clearing old evaluation history...');
-          
-          // Try to keep only the last 10 evaluations
-          const historyKey = `evaluationHistory_${user.username}`;
-          const existingHistoryString = localStorage.getItem(historyKey);
-          const existingHistory: EvaluationHistoryItem[] = existingHistoryString ? JSON.parse(existingHistoryString) : [];
-          const reducedHistory = [newHistoryItem, ...existingHistory.slice(0, 9)]; // Keep only 10 total
-          
-          localStorage.setItem(historyKey, JSON.stringify(reducedHistory));
-          console.log(`✅ Evaluation history saved with reduced size. Total items: ${reducedHistory.length}`);
-          
-          toast({
-            title: 'Historial limitado',
-            description: 'Se ha reducido el historial de evaluaciones para liberar espacio.',
-            variant: 'default',
-          });
-        } catch (secondError) {
-          console.error("Failed to save evaluation history even after cleanup:", secondError);
-          // If still fails, clear the entire history
-          try {
-            const historyKey = `evaluationHistory_${user.username}`;
-            localStorage.removeItem(historyKey);
-            localStorage.setItem(historyKey, JSON.stringify([newHistoryItem]));
-            console.log('✅ Evaluation history reset. Starting fresh with current evaluation.');
-            
-            toast({
-              title: 'Historial reiniciado',
-              description: 'Se ha reiniciado el historial de evaluaciones por falta de espacio.',
-              variant: 'default',
-            });
-          } catch (finalError) {
-            console.error("Complete failure to save evaluation history:", finalError);
-            toast({
-              title: translate('evalErrorSavingHistoryTitle') || 'Error',
-              description: translate('evalErrorSavingHistoryDesc') || 'No se pudo guardar el historial de evaluaciones.',
-              variant: 'destructive',
-            });
+    // Helper function to check if error is quota related
+    const isQuotaError = (err: unknown): boolean => {
+      if (err instanceof Error) {
+        return err.name === 'QuotaExceededError' || 
+               err.message.includes('quota') ||
+               err.message.includes('QUOTA_BYTES') ||
+               err.message.includes('storage');
+      }
+      return false;
+    };
+
+    // Helper function to safely save to localStorage with aggressive cleanup
+    const trySaveWithCleanup = (item: EvaluationHistoryItem, maxItems: number): boolean => {
+      try {
+        const historyKey = `evaluationHistory_${user.username}`;
+        const existingHistoryString = localStorage.getItem(historyKey);
+        const existingHistory: EvaluationHistoryItem[] = existingHistoryString ? JSON.parse(existingHistoryString) : [];
+        const updatedHistory = [item, ...existingHistory].slice(0, maxItems);
+        localStorage.setItem(historyKey, JSON.stringify(updatedHistory));
+        console.log(`✅ Evaluation history saved. Total items: ${updatedHistory.length}`);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    // Helper function to clean other localStorage data
+    const cleanOtherLocalStorageData = () => {
+      try {
+        // Remove old/temporary localStorage keys that might be taking space
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key && (
+            key.startsWith('temp_') ||
+            key.startsWith('debug_') ||
+            key.includes('_old') ||
+            key.includes('_backup')
+          )) {
+            keysToRemove.push(key);
           }
         }
-      } else {
+        keysToRemove.forEach(key => localStorage.removeItem(key));
+        console.log(`🧹 Cleaned ${keysToRemove.length} temporary localStorage keys`);
+      } catch (e) {
+        console.warn('Could not clean localStorage:', e);
+      }
+    };
+
+    try {
+      // First attempt: try to save with up to 50 items
+      if (trySaveWithCleanup(newHistoryItem, 50)) {
+        return; // Success!
+      }
+      
+      // If failed, try cleanup and reduce to 20 items
+      console.warn('🚨 LocalStorage may be full. Cleaning up...');
+      cleanOtherLocalStorageData();
+      
+      if (trySaveWithCleanup(newHistoryItem, 20)) {
         toast({
-          title: translate('evalErrorSavingHistoryTitle') || 'Error',
-          description: translate('evalErrorSavingHistoryDesc') || 'No se pudo guardar el historial de evaluaciones.',
-          variant: 'destructive',
+          title: 'Historial limitado',
+          description: 'Se ha reducido el historial de evaluaciones para liberar espacio.',
+          variant: 'default',
         });
+        return;
+      }
+      
+      // Try with just 5 items
+      if (trySaveWithCleanup(newHistoryItem, 5)) {
+        toast({
+          title: 'Historial limitado',
+          description: 'Se ha reducido el historial de evaluaciones para liberar espacio.',
+          variant: 'default',
+        });
+        return;
+      }
+      
+      // Final attempt: clear all history and save just this one
+      try {
+        const historyKey = `evaluationHistory_${user.username}`;
+        localStorage.removeItem(historyKey);
+        localStorage.setItem(historyKey, JSON.stringify([newHistoryItem]));
+        console.log('✅ Evaluation history reset. Starting fresh with current evaluation.');
+        toast({
+          title: 'Historial reiniciado',
+          description: 'Se ha reiniciado el historial de evaluaciones por falta de espacio.',
+          variant: 'default',
+        });
+        return;
+      } catch (e) {
+        console.error('Complete failure to save evaluation history:', e);
+        // Silent failure - don't show error toast, the evaluation was still completed
+        console.warn('⚠️ No se pudo guardar en historial local, pero la evaluación se completó correctamente.');
+      }
+    } catch (error) {
+      console.error("Failed to save evaluation history:", error);
+      // Only show error if it's not a quota issue (which was already handled)
+      if (!isQuotaError(error)) {
+        console.warn('⚠️ Error inesperado al guardar historial. La evaluación se completó correctamente.');
       }
     }
   }, [selectedCourse, selectedBook, selectedSubject, currentTopicForDisplay, user, toast, translate, currentUiLanguage]);
@@ -573,10 +599,7 @@ export default function EvaluacionPage() {
             topic: currentTopicForDisplay
           });
           
-          // Función local para guardar evaluación (reemplaza submitEvaluationAction)
-          const submissionId = `eval_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-          const submissionData = {
-            id: submissionId,
+          const result = await submitEvaluationAction({
             taskId: taskId,
             studentId: user.username,
             studentName: user.username,
@@ -588,18 +611,10 @@ export default function EvaluacionPage() {
             evaluationTitle: evaluationTitle,
             course: selectedCourse,
             subject: selectedBook,
-            topic: currentTopicForDisplay,
-            submittedAt: new Date().toISOString()
-          };
-          
-          const result = {
-            success: true,
-            submissionId: submissionId,
-            submissionData: submissionData,
-            message: 'Evaluación guardada exitosamente'
-          };
+            topic: currentTopicForDisplay
+          });
 
-          console.log('📥 Local submission result:', result);
+          console.log('📥 Server action result:', result);
 
           if (result.success) {
             // Actualizar localStorage del lado del cliente con los datos del servidor
@@ -985,40 +1000,75 @@ export default function EvaluacionPage() {
     console.log('⏱️ Setting time limit to:', timeLimitToUse, 'seconds');
 
     try {
-      console.log('[Evaluacion] Usando servicio cliente directo');
-      
-      // Obtener la descripción del tema si existe
-      const topicDesc = selectedSubjectTopic && topicDescriptions[selectedSubjectTopic] 
-        ? topicDescriptions[selectedSubjectTopic].description 
-        : undefined;
-      
-      // Usar el servicio cliente directo (funciona en APK sin servidor)
-      const result = await generateEvaluationClient({
-        bookTitle: bookToUse,
-        topic: trimmedTopic,
-        topicDescription: topicDesc,
-        questionCount: questionCountToUse,
-        language: currentUiLanguage,
-        course: courseToUse,
-      });
-      
-      if (result && result.questions && result.questions.length > 0) {
-        // Adaptar formato de preguntas
-        const adaptedQuestions: EvaluationQuestion[] = result.questions.map((q: any, idx: number) => ({
-          id: `q-${idx}`,
-          question: q.question,
-          type: q.type,
-          options: q.options,
-          correctAnswer: q.correctAnswer,
-          correctAnswerIndex: q.correctAnswerIndex,
-          correctAnswerIndices: q.correctAnswerIndices,
-          explanation: q.explanation,
-          points: 10,
-        }));
+      // First, extract PDF content
+      let pdfContent = '';
+      try {
+        const pdfResponse = await fetch('/api/extract-pdf-content', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            bookTitle: bookToUse, // preferido
+            subject: selectedSubject || undefined,
+            course: courseToUse || undefined,
+            topic: trimmedTopic // AGREGAR EL TEMA ESPECÍFICO
+          }),
+        });
         
-        setEvaluationTitle(`Evaluación: ${trimmedTopic}`);
-        setEvaluationQuestions(shuffleArray(adaptedQuestions));
+        if (pdfResponse.ok) {
+          const pdfData = await pdfResponse.json();
+          pdfContent = pdfData.pdfContent || '';
+          // Si la API resolvió un título de libro exacto, úsalo para la generación
+          if (pdfData.bookTitle && pdfData.bookTitle !== bookToUse) {
+            console.log('🔁 Replacing bookToUse with resolved title from API:', pdfData.bookTitle);
+            bookToUse = pdfData.bookTitle;
+          }
+        } else {
+          console.warn('Failed to extract PDF content, using fallback generation');
+        }
+      } catch (pdfError) {
+        console.warn('Error extracting PDF content:', pdfError);
+      }
+
+      // Generate dynamic evaluation using PDF content
+      console.log('🌍 CREATE EVALUATION - Using React context language:', currentUiLanguage);
+      
+      const evaluationResponse = await fetch('/api/generate-dynamic-evaluation', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          bookTitle: bookToUse, // Usar el valor correcto
+          course: courseToUse,
+          subject: selectedSubject || undefined,
+          topic: trimmedTopic,
+          language: currentUiLanguage, // USAR DIRECTAMENTE EL CONTEXTO DE REACT
+          pdfContent: pdfContent,
+          questionCount: questionCountToUse,
+          timeLimit: timeLimitToUse
+        }),
+      });
+
+      if (!evaluationResponse.ok) {
+        throw new Error('Failed to generate dynamic evaluation');
+      }
+
+      const evaluationData = await evaluationResponse.json();
+      const result = evaluationData.data;
+      
+      if (result && result.questions && result.questions.length === questionCountToUse) {
+        setEvaluationTitle(result.evaluationTitle);
+        setEvaluationQuestions(shuffleArray(result.questions));
+        console.log('Setting timer to:', timeLimitToUse, 'seconds (', timeLimitToUse/60, 'minutes)');
         setTimeLeft(timeLimitToUse);
+        
+        console.log('✅ Evaluation created with custom parameters:', {
+          questionCount: result.questions.length,
+          timeLimit: timeLimitToUse,
+          title: result.evaluationTitle
+        });
         
         // Stop progress and set to 100% when evaluation is ready
         stopProgress(progressInterval);
@@ -1032,7 +1082,7 @@ export default function EvaluacionPage() {
             setStartTime(new Date());
             setEvaluationStarted(true);
             setEvaluationFinished(false);
-          }, 2000);
+          }, 2000); // 2 segundos de transición
         } else {
           setTimerActive(true);
           setStartTime(new Date());
@@ -1049,17 +1099,87 @@ export default function EvaluacionPage() {
           });
         }
       } else {
-        throw new Error('No se pudieron generar las preguntas');
+        console.warn(`Expected ${questionCountToUse} questions, got ${result?.questions?.length || 0}`);
+        console.log('API response format unexpected, falling back to generateEvaluationContent');
+        throw new Error('API format mismatch - using fallback');
       }
     } catch (error) {
-      console.error("Error generating evaluation:", error);
-      toast({ 
-        title: translate('errorGenerating'), 
-        description: (error as Error).message, 
-        variant: 'destructive'
-      });
-      setEvaluationStarted(false);
-      stopProgress(progressInterval);
+      console.log("API generation failed, using fallback method:", error);
+      
+      // Fallback to original method if dynamic generation fails
+      try {
+        console.log("Using generateEvaluationAction as fallback...");
+        console.log('🌍 Language from React context for fallback:', currentUiLanguage);
+        
+        // Obtener la descripción del tema si existe
+        const topicDesc = selectedSubjectTopic && topicDescriptions[selectedSubjectTopic] 
+          ? topicDescriptions[selectedSubjectTopic].description 
+          : undefined;
+        
+        const result = await generateEvaluationAction({
+          bookTitle: bookToUse, // Usar el valor correcto
+          topic: trimmedTopic,
+          topicDescription: topicDesc, // Pasar la descripción del tema para orientación
+          language: currentUiLanguage as 'en' | 'es', // USAR DIRECTAMENTE EL CONTEXTO DE REACT
+          questionCount: questionCountToUse,
+          timeLimit: timeLimitToUse,
+          course: courseToUse, // Pasar el curso para contenido apropiado a la edad
+        });
+        
+        if (result && result.questions && result.questions.length === questionCountToUse) {
+          setEvaluationTitle(result.evaluationTitle);
+          setEvaluationQuestions(shuffleArray(result.questions));
+          setTimeLeft(timeLimitToUse);
+          
+          // Stop progress and set to 100% when evaluation is ready
+          stopProgress(progressInterval);
+          
+          // Si estamos en modo autoStart, mostrar transición antes de iniciar
+          if (isAutoStartMode) {
+            setShowReadyTransition(true);
+            setTimeout(() => {
+              setShowReadyTransition(false);
+              setTimerActive(true);
+              setStartTime(new Date());
+              setEvaluationStarted(true);
+              setEvaluationFinished(false);
+            }, 2000); // 2 segundos de transición
+          } else {
+            setTimerActive(true);
+            setStartTime(new Date());
+            setEvaluationStarted(true);
+            setEvaluationFinished(false);
+          }
+          
+          console.log('✅ Evaluation created successfully with custom parameters via fallback:', {
+            questionCount: result.questions.length,
+            timeLimit: timeLimitToUse,
+            title: result.evaluationTitle
+          });
+          
+          // Show success notification only for manual mode
+          if (!isAutoStartMode) {
+            toast({ 
+              title: translate('evalGeneratedTitle'), 
+              description: translate('evalGeneratedDesc'),
+              variant: 'default'
+            });
+          }
+        } else {
+          console.warn(`Expected ${questionCountToUse} questions, got ${result?.questions?.length || 0}`);
+          throw new Error('Fallback generation also failed to produce correct question count');
+        }
+      } catch (fallbackError) {
+        console.error("Fallback generation failed:", fallbackError);
+        toast({ 
+          title: translate('errorGenerating'), 
+          description: translate('evalErrorGenerationFormat', {defaultValue: "No se pudo generar la evaluación con el número de preguntas solicitado"}), 
+          variant: 'destructive'
+        });
+        setEvaluationStarted(false);
+        // Stop progress on error
+        stopProgress(progressInterval);
+      }
     }
   }, [selectedBook, selectedCourse, topic, currentUiLanguage, toast, translate, startProgress, stopProgress, isAutoStartMode, searchParams]);
 
@@ -1139,43 +1259,66 @@ export default function EvaluacionPage() {
     setTimeLeft(timeLimitToUse);
 
     try {
-      // Generate NEW dynamic evaluation using client service
+      // First, extract PDF content
+      let pdfContent = '';
+      try {
+        const bookForPdf = selectedBook || selectedSubject;
+        const pdfResponse = await fetch('/api/extract-pdf-content', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            bookTitle: bookForPdf,
+            course: selectedCourse || undefined,
+            subject: selectedSubject || undefined,
+            topic: currentTopicForDisplay // AGREGAR EL TEMA ESPECÍFICO
+          }),
+        });
+        
+        if (pdfResponse.ok) {
+          const pdfData = await pdfResponse.json();
+          pdfContent = pdfData.pdfContent || '';
+        } else {
+          console.warn('Failed to extract PDF content for repeat evaluation, using fallback generation');
+        }
+      } catch (pdfError) {
+        console.warn('Error extracting PDF content for repeat evaluation:', pdfError);
+      }
+
+      // Generate NEW dynamic evaluation using PDF content
       console.log('🌍 REPEAT EVALUATION - Using React context language:', currentUiLanguage);
       
       const bookForEvaluation = selectedBook || selectedSubject;
       
-      // Obtener la descripción del tema si existe
-      const topicDesc = selectedSubjectTopic && topicDescriptions[selectedSubjectTopic] 
-        ? topicDescriptions[selectedSubjectTopic].description 
-        : undefined;
-      
-      const result = await generateEvaluationClient({
-        bookTitle: bookForEvaluation,
-        topic: currentTopicForDisplay,
-        topicDescription: topicDesc,
-        language: currentUiLanguage as 'en' | 'es',
-        questionCount: questionCountToUse,
-        timeLimit: timeLimitToUse,
-        course: selectedCourse,
+      const evaluationResponse = await fetch('/api/generate-dynamic-evaluation', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          bookTitle: bookForEvaluation,
+          course: selectedCourse || undefined,
+          subject: selectedSubject || undefined,
+          topic: currentTopicForDisplay,
+          language: currentUiLanguage, // USAR DIRECTAMENTE EL CONTEXTO DE REACT
+          pdfContent: pdfContent,
+          questionCount: questionCountToUse,
+          timeLimit: timeLimitToUse
+        }),
       });
+
+      if (!evaluationResponse.ok) {
+        throw new Error('Failed to generate new dynamic evaluation');
+      }
+
+      const evaluationData = await evaluationResponse.json();
+      const result = evaluationData.data;
       
-      if (result && result.questions && result.questions.length > 0) {
-        // Adaptar preguntas al formato esperado
-        const adaptedQuestions: EvaluationQuestion[] = result.questions.map((q: any, idx: number) => ({
-          id: q.id || `q_${idx}`,
-          question: q.question || q.questionText,
-          type: q.type || 'MULTIPLE_CHOICE',
-          options: q.options,
-          correctAnswer: q.correctAnswer,
-          correctAnswerIndex: q.correctAnswerIndex,
-          correctAnswerIndices: q.correctAnswerIndices,
-          explanation: q.explanation,
-          points: q.points || 1
-        }));
-        
+      if (result && result.questions && result.questions.length === questionCountToUse) {
         setEvaluationTitle(result.evaluationTitle);
-        setEvaluationQuestions(shuffleArray(adaptedQuestions));
-        setUserAnswers(Array(adaptedQuestions.length).fill(null));
+        setEvaluationQuestions(shuffleArray(result.questions));
+        setUserAnswers(Array(result.questions.length).fill(null));
         setTimeLeft(timeLimitToUse);
         setTimerActive(true);
         setStartTime(new Date());
@@ -1185,7 +1328,7 @@ export default function EvaluacionPage() {
         stopProgress(progressInterval);
         
         console.log('✅ Repeat evaluation created with custom parameters:', {
-          questionCount: adaptedQuestions.length,
+          questionCount: result.questions.length,
           timeLimit: timeLimitToUse
         });
         
@@ -1201,26 +1344,71 @@ export default function EvaluacionPage() {
     } catch (error) {
       console.error("Error generating new evaluation for repeat:", error);
       
-      // If generation fails, just reset to the original questions but shuffle them
-      setCurrentQuestionIndex(0);
-      setUserAnswers(Array(evaluationQuestions.length).fill(null));
-      setEvaluationFinished(false); 
-      setShowResultDialog(false);
-      setScore(0);
-      setMotivationalMessageKey('');
-      setTimeLeft(timeLimitToUse);
-      setTimerActive(true);
-      setStartTime(new Date());
-      setEvaluationStarted(true);
-      
-      // Stop progress when fallback is ready
-      stopProgress(progressInterval);
-      
-      toast({ 
-        title: translate('evalGeneratedTitle'), 
-        description: translate('evalFallbackRepeat', {defaultValue: 'Evaluación reiniciada con preguntas reordenadas'}),
-        variant: 'default'
-      });
+      // Fallback to original method if dynamic generation fails
+      try {
+        console.log("🔄 ATTEMPTING FALLBACK GENERATION FOR REPEAT...");
+        console.log('🌍 Language from React context for repeat fallback:', currentUiLanguage);
+        
+        const bookForFallback = selectedBook || selectedSubject;
+        
+        // Obtener la descripción del tema si existe
+        const topicDesc = selectedSubjectTopic && topicDescriptions[selectedSubjectTopic] 
+          ? topicDescriptions[selectedSubjectTopic].description 
+          : undefined;
+        
+        const result = await generateEvaluationAction({
+          bookTitle: bookForFallback,
+          topic: currentTopicForDisplay,
+          topicDescription: topicDesc, // Pasar la descripción del tema para orientación
+          language: currentUiLanguage as 'en' | 'es', // USAR DIRECTAMENTE EL CONTEXTO DE REACT
+          questionCount: questionCountToUse,
+          timeLimit: timeLimitToUse,
+          course: selectedCourse, // Pasar el curso para contenido apropiado a la edad
+        });
+        
+        if (result && result.questions && result.questions.length === questionCountToUse) {
+          setEvaluationTitle(result.evaluationTitle);
+          setEvaluationQuestions(shuffleArray(result.questions));
+          setUserAnswers(Array(result.questions.length).fill(null));
+          setTimeLeft(timeLimitToUse);
+          setTimerActive(true);
+          setStartTime(new Date());
+          setEvaluationStarted(true);
+          
+          // Stop progress when evaluation is ready
+          stopProgress(progressInterval);
+          
+          toast({ 
+            title: translate('evalGeneratedTitle'), 
+            description: translate('evalNewEvaluationGenerated', {defaultValue: 'Nueva evaluación generada'}),
+            variant: 'default'
+          });
+        } else {
+          throw new Error('Fallback generation also failed for repeat');
+        }
+      } catch (fallbackError) {
+        console.error("Fallback generation failed for repeat:", fallbackError);
+        // If all fails, just reset to the original questions but shuffle them
+        setCurrentQuestionIndex(0);
+        setUserAnswers(Array(evaluationQuestions.length).fill(null));
+        setEvaluationFinished(false); 
+        setShowResultDialog(false);
+        setScore(0);
+        setMotivationalMessageKey('');
+        setTimeLeft(timeLimitToUse);
+        setTimerActive(true);
+        setStartTime(new Date());
+        setEvaluationStarted(true);
+        
+        // Stop progress when fallback is ready
+        stopProgress(progressInterval);
+        
+        toast({ 
+          title: translate('evalGeneratedTitle'), 
+          description: translate('evalFallbackRepeat', {defaultValue: 'Evaluación reiniciada con preguntas reordenadas'}),
+          variant: 'default'
+        });
+      }
     }
   };
 
@@ -1502,13 +1690,14 @@ export default function EvaluacionPage() {
     return (
       <div className="flex flex-col items-center text-center">
         <Card className="w-full max-w-lg shadow-lg">
-          <CardHeader className="py-2 pb-1">
-            <CardTitle className="text-base font-bold font-headline flex items-center justify-center gap-2">
-              <ClipboardList className="w-4 h-4 text-purple-500 dark:text-purple-400" />
-              {translate('evalPageTitle')}
-            </CardTitle>
+          <CardHeader className="items-center">
+            <ClipboardList className="w-10 h-10 text-purple-500 dark:text-purple-400 mb-3" />
+            <CardTitle className="text-3xl font-bold font-headline">{translate('evalPageTitle')}</CardTitle>
+            <CardDescription className="mt-2 text-muted-foreground max-w-2xl">
+              {translate('evalPageSub')}
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3 pt-0">
+          <CardContent className="space-y-6">
             <BookCourseSelector
               selectedCourse={selectedCourse}
               selectedBook={selectedBook}
@@ -1522,63 +1711,102 @@ export default function EvaluacionPage() {
               initialBookNameToSelect={initialBookFromQuery}
             />
 
-            {/* Sección compacta de temas */}
+            {/* Sección automática de temas desde el libro de la asignatura seleccionada */}
             {selectedCourse && selectedSubject && (
-              <div className="space-y-1 p-2 border border-purple-500/30 rounded-lg bg-purple-500/5">
+              <div className="space-y-3 p-4 border border-purple-500/30 rounded-lg bg-purple-500/5">
+                <div className="space-y-1">
+                  <Label className="text-left block font-semibold text-purple-600 dark:text-purple-400">
+                    <BookOpen className="w-4 h-4 inline mr-2" />
+                    {subjectIcon} {translate('evalSubjectTopicsTitle') || 'Temas de la Asignatura'}
+                  </Label>
+                  {subjectBookTitle && (
+                    <p className="text-left text-xs text-muted-foreground">
+                      📚 {subjectBookTitle}
+                    </p>
+                  )}
+                </div>
+
                 {isAnalyzingSubject ? (
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                    Analizando...
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    {translate('evalAnalyzingSubject') || 'Analizando temas de la asignatura con IA...'}
                   </div>
                 ) : subjectTopics.length > 0 ? (
-                  <>
+                  <div className="space-y-2">
+                    <Label className="text-left block text-sm">
+                      {translate('evalSelectTopic') || 'Selecciona un tema para la evaluación:'}
+                    </Label>
                     <Select value={selectedSubjectTopic} onValueChange={handleSubjectTopicSelect}>
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger>
                         <SelectValue placeholder={translate('evalChooseTopic') || 'Elige un tema…'} />
                       </SelectTrigger>
                       <SelectContent className="select-accent-purple">
                         {subjectTopics.map((t) => (
-                          <SelectItem key={t} value={t} className="text-xs">{t}</SelectItem>
+                          <SelectItem key={t} value={t}>
+                            {t}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
+                    
+                    {/* Mostrar descripción del tema seleccionado */}
                     {selectedSubjectTopic && topicDescriptions[selectedSubjectTopic] && (
-                      <p className="text-[10px] text-purple-600 dark:text-purple-400 leading-tight px-1">
-                        {topicDescriptions[selectedSubjectTopic].description}
-                      </p>
+                      <div className="mt-3 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-purple-500">📖</span>
+                          <h4 className="font-semibold text-purple-700 dark:text-purple-300 text-sm">
+                            {translate('topicDescriptionLabel') || 'Descripción:'}
+                          </h4>
+                        </div>
+                        <p className="text-xs text-purple-600 dark:text-purple-400">
+                          {topicDescriptions[selectedSubjectTopic].description}
+                        </p>
+                      </div>
                     )}
-                  </>
+                    
+                    <p className="text-left text-xs text-muted-foreground">
+                      💡 {translate('evalTopicHint') || 'La evaluación incluirá preguntas variadas sobre el tema seleccionado.'}
+                    </p>
+                  </div>
                 ) : (
-                  <p className="text-[10px] text-muted-foreground">Sin temas. Escribe manualmente.</p>
+                  <p className="text-left text-xs text-muted-foreground">
+                    {translate('evalNoTopics') || 'No se encontraron temas. Puedes escribir el tema manualmente.'}
+                  </p>
                 )}
               </div>
             )}
 
-            <div className="flex gap-2 items-center">
+            <div className="space-y-2">
+              <Label htmlFor="question-count-select" className="text-left block">
+                {translate('questionCountLabel')}
+              </Label>
               <Select
                 value={selectedQuestionCount.toString()}
                 onValueChange={(value) => setSelectedQuestionCount(parseInt(value))}
                 disabled={!selectedSubject}
               >
-                <SelectTrigger id="question-count-select" className="h-8 text-xs w-24">
-                  <SelectValue placeholder="#" />
+                <SelectTrigger id="question-count-select" className="text-base md:text-sm">
+                  <SelectValue placeholder={translate('evalQuestionCountPlaceholder', { defaultValue: 'Selecciona la cantidad de preguntas' })} />
                 </SelectTrigger>
                 <SelectContent className="select-accent-purple">
-                  <SelectItem value="5">5</SelectItem>
-                  <SelectItem value="10">10</SelectItem>
-                  <SelectItem value="15">15</SelectItem>
-                  <SelectItem value="20">20</SelectItem>
-                  <SelectItem value="25">25</SelectItem>
-                  <SelectItem value="30">30</SelectItem>
+                  <SelectItem value="5">5 preguntas</SelectItem>
+                  <SelectItem value="10">10 preguntas</SelectItem>
+                  <SelectItem value="15">15 preguntas</SelectItem>
+                  <SelectItem value="20">20 preguntas</SelectItem>
+                  <SelectItem value="25">25 preguntas</SelectItem>
+                  <SelectItem value="30">30 preguntas</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="eval-topic-input" className="text-left block">{translate('evalTopicPlaceholder')}</Label>
               <Textarea
                 id="eval-topic-input"
-                rows={1}
+                rows={2}
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder={translate('evalTopicPlaceholder')}
-                className="text-xs h-8 min-h-[32px] py-1 flex-1"
+                className="text-base md:text-sm"
                 disabled={!selectedSubject}
               />
             </div>
@@ -1586,7 +1814,7 @@ export default function EvaluacionPage() {
               onClick={handleCreateEvaluation}
               disabled={aiIsLoading || !selectedSubject || !topic.trim()}
               className={cn(
-                "w-1/2 mx-auto font-semibold py-1 text-[10px] home-card-button-purple"
+                "w-full font-semibold py-3 text-base md:text-sm home-card-button-purple"
               )}
             >
               {aiIsLoading ? (
@@ -1634,7 +1862,7 @@ export default function EvaluacionPage() {
           {evaluationQuestions.map((q, idx) => (
             <div key={q.id} className="p-4 border rounded-lg bg-card shadow">
               <p className="font-semibold mb-3 text-lg">
-                {translate('evalQuestionLabel', { current: String(idx + 1), total: String(evaluationQuestions.length), defaultValue:"Question {{current}}/{{total}}" })}: {q.question}
+                {translate('evalQuestionLabel', { current: String(idx + 1), total: String(evaluationQuestions.length), defaultValue:"Question {{current}}/{{total}}" })}: {q.questionText}
               </p>
               {q.type === 'TRUE_FALSE' && (
                 <div className="space-y-2 text-sm">
@@ -1645,9 +1873,9 @@ export default function EvaluacionPage() {
               {q.type === 'MULTIPLE_CHOICE' && (
                 <div className="space-y-2 text-sm">
                    <p>{translate('evalYourAnswer', {defaultValue:"Your answer"})}: <span className={cn("font-medium", userAnswers[idx] === q.correctAnswerIndex ? "text-green-600 dark:text-green-400" : "text-destructive")}>
-                     {userAnswers[idx] === null ? translate('evalNoAnswer', {defaultValue:"Not answered"}) : q.options?.[userAnswers[idx] as number]}
+                     {userAnswers[idx] === null ? translate('evalNoAnswer', {defaultValue:"Not answered"}) : q.options[userAnswers[idx] as number]}
                     </span></p>
-                   <p>{translate('evalCorrectAnswer', {defaultValue:"Correct answer"})}: <span className="font-medium text-green-600 dark:text-green-400">{q.options?.[q.correctAnswerIndex ?? 0]}</span></p>
+                   <p>{translate('evalCorrectAnswer', {defaultValue:"Correct answer"})}: <span className="font-medium text-green-600 dark:text-green-400">{q.options[q.correctAnswerIndex]}</span></p>
                 </div>
               )}
               <p className="mt-3 text-xs text-muted-foreground italic">{translate('evalExplanation', {defaultValue:"Explanation"})}: {q.explanation}</p>
@@ -1739,7 +1967,7 @@ export default function EvaluacionPage() {
         <CardContent className="p-6 min-h-[250px] flex flex-col justify-between">
           {currentQuestion && (
             <div>
-              <p className="text-lg font-medium mb-6 text-left md:text-center">{currentQuestion.question}</p>
+              <p className="text-lg font-medium mb-6 text-left md:text-center">{currentQuestion.questionText}</p>
               {currentQuestion.type === 'TRUE_FALSE' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Button
@@ -1770,7 +1998,7 @@ export default function EvaluacionPage() {
               )}
               {currentQuestion.type === 'MULTIPLE_CHOICE' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {currentQuestion.options?.map((option, index) => (
+                  {currentQuestion.options.map((option, index) => (
                     <Button
                       key={index}
                       variant="ghost"
@@ -1793,7 +2021,7 @@ export default function EvaluacionPage() {
                     {translate('evalMultipleSelectionInstruction', {defaultValue: 'Selecciona todas las respuestas correctas:'})}
                   </p>
                   <div className="grid grid-cols-1 gap-3">
-                    {currentQuestion.options?.map((option, index) => {
+                    {currentQuestion.options.map((option, index) => {
                       const isSelected = Array.isArray(userAnswers[currentQuestionIndex]) && 
                                        (userAnswers[currentQuestionIndex] as number[]).includes(index);
                       return (

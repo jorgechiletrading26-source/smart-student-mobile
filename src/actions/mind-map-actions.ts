@@ -1,32 +1,31 @@
-// Stub para versión móvil - mind-map-actions
+'use server';
 
-export interface MindMapNode {
-  id: string;
-  label: string;
-  children?: MindMapNode[];
+import { createMindMap as createMindMapFlow } from '@/ai/flows/create-mind-map';
+
+export interface MindMapInput {
+  centralTheme: string;
+  themeDescription?: string;
+  bookTitle: string;
+  courseName?: string;
+  language: 'es' | 'en';
+  isHorizontal?: boolean;
 }
 
-export interface CreateMindMapInput {
-  topic: string;
-  subject: string;
-  grade: string;
-  depth?: number;
+export interface MindMapOutput {
+  imageDataUri: string;
 }
 
-export async function createMindMapAction(input: CreateMindMapInput): Promise<MindMapNode> {
-  console.log("[Mobile] createMindMapAction called with:", input);
-  return {
-    id: "root",
-    label: input.topic,
-    children: [
-      { id: "1", label: "Subtema 1", children: [{ id: "1-1", label: "Detalle 1" }] },
-      { id: "2", label: "Subtema 2", children: [{ id: "2-1", label: "Detalle 2" }] },
-      { id: "3", label: "Subtema 3", children: [{ id: "3-1", label: "Detalle 3" }] },
-    ]
-  };
+export async function createMindMapAction(input: MindMapInput): Promise<MindMapOutput> {
+  try {
+    console.log('🧠 Server Action createMindMapAction called with:', input);
+    
+    const result = await createMindMapFlow(input);
+    
+    console.log('✅ Mind map generated successfully');
+    return result;
+    
+  } catch (error) {
+    console.error('❌ Error in createMindMapAction:', error);
+    throw new Error(`Failed to generate mind map: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
 }
-
-export async function generateMindMap(input: CreateMindMapInput): Promise<MindMapNode> {
-  return createMindMapAction(input);
-}
-

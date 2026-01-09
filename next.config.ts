@@ -8,8 +8,6 @@ const nextConfig: NextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  // Disable trailing slash redirects for API routes
-  skipTrailingSlashRedirect: true,
   // Configuración de Turbopack para alinear con la personalización de Webpack
   // Evitamos resolver 'canvas' en el navegador (usado por ramas Node de algunas libs)
   turbopack: {

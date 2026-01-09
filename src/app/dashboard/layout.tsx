@@ -110,24 +110,24 @@ export default function DashboardLayout({
 
   if (isLoading || !isAuthenticated) {
     return (
-      <div className="flex flex-col min-h-screen" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+      <div className="flex flex-col min-h-screen">
         <header className="bg-card border-b border-border">
-          <nav className="container mx-auto px-2 sm:px-4 h-12 grid grid-cols-[auto_1fr_auto] items-center gap-x-2 sm:gap-x-4">
+          <nav className="container mx-auto px-4 sm:px-6 h-16 grid grid-cols-[auto_1fr_auto] items-center gap-x-4 sm:gap-x-6">
             <div className="flex items-center gap-2">
-              <Skeleton className="w-7 h-7 rounded-full" />
-              <Skeleton className="h-5 w-28 hidden sm:block" />
+              <Skeleton className="w-8 h-8 rounded-full" />
+              <Skeleton className="h-6 w-32 hidden sm:block" />
             </div>
-            <div className="hidden md:flex items-center justify-center space-x-1 lg:space-x-2">
-              {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-5 w-16" />)}
+            <div className="hidden md:flex items-center justify-center space-x-2 lg:space-x-4">
+              {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-6 w-20" />)}
             </div>
-            <div className="flex justify-end items-center space-x-1 sm:space-x-2">
+            <div className="flex justify-end items-center space-x-2 sm:space-x-4">
               <Skeleton className="w-10 h-9" />
               <Skeleton className="w-10 h-10 rounded-full" />
               <Skeleton className="w-10 h-10 rounded-full" />
             </div>
           </nav>
         </header>
-        <main className="flex-grow container mx-auto px-4 sm:px-6 py-4">
+        <main className="flex-grow container mx-auto px-4 sm:px-6 py-8">
           <Skeleton className="h-12 w-1/2 mb-6" />
           <div className="space-y-4">
             <Skeleton className="h-32 w-full" />
@@ -139,29 +139,18 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+    <div className="flex flex-col min-h-screen bg-background">
       <header className="bg-card border-b border-border sticky top-0 z-50">
-        <nav className="container mx-auto px-2 sm:px-4 h-12 grid grid-cols-[auto_1fr_auto] items-center gap-x-1 sm:gap-x-4">
-          <Link href="/dashboard" className="flex items-center gap-1 shrink-0">
-            <svg 
-              xmlns="http://www.w3.org/2000/svg" 
-              width="24" 
-              height="24" 
-              viewBox="0 0 24 24" 
-              fill="none" 
-              stroke="#3b82f6" 
-              strokeWidth="2" 
-              strokeLinecap="round" 
-              strokeLinejoin="round"
-              className="w-6 h-6 flex-shrink-0"
-            >
-              <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/>
-              <path d="M22 10v6"/>
-              <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>
-            </svg>
-            <h1 className="text-sm font-bold whitespace-nowrap text-foreground font-headline">
+        <nav className="container mx-auto px-4 sm:px-6 h-16 grid grid-cols-[auto_1fr_auto] items-center gap-x-2 sm:gap-x-6">
+          <Link href="/dashboard" className="flex items-center gap-2 shrink-0">
+            <h1 className="text-xl font-bold whitespace-nowrap text-foreground hidden sm:block font-headline">
               SMART STUDENT
             </h1>
+            <img 
+              src="/favicon.ico" 
+              alt="SMART STUDENT" 
+              className="w-7 h-7"
+            />
             <AIStatusIndicator />
           </Link>
           
@@ -190,20 +179,19 @@ export default function DashboardLayout({
                 <Link
                   key={item.href}
                   href={item.href}
-                  title={translate(item.labelKey)}
-                  className={`flex items-center justify-center p-2 rounded-md transition-colors relative
+                  className={`flex items-center px-3 py-2 rounded-md text-sm transition-colors whitespace-nowrap relative
                     ${isActive
                       ? activeStyle
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/50 font-medium'
                     }`}
                 >
-                  <item.icon className="w-5 h-5" />
+                  {translate(item.labelKey)}
                 </Link>
               );
             })}
           </div>
 
-          <div className="flex justify-end items-center space-x-1 sm:space-x-2">
+          <div className="flex justify-end items-center space-x-2 sm:space-x-4">
             <UserRoleBadge />
             <LanguageToggle />
             <ThemeToggle />
@@ -213,17 +201,17 @@ export default function DashboardLayout({
               onClick={logout} 
               title={translate('logoutButtonTitle')}
               className={cn(
-                "w-7 h-7 text-destructive hover:bg-destructive/10 hover:text-destructive",
+                "text-destructive hover:bg-destructive/10 hover:text-destructive",
                 "border border-destructive/50 hover:border-destructive" 
               )}
               aria-label={translate('logoutButtonTitle')}
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-5 h-5" />
             </Button>
           </div>
         </nav>
          {/* Mobile Navigation - Appears below header on small screens */}
-        <div className="md:hidden bg-card border-t border-border p-1">
+        <div className="md:hidden bg-card border-t border-border p-2">
             <div className="flex items-center justify-start space-x-1 overflow-x-auto">
             {allNavItems.map((item) => {
               const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
@@ -252,12 +240,12 @@ export default function DashboardLayout({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center justify-center p-2 rounded-md text-xs transition-colors min-w-[40px] relative ${mobileActiveClasses}`}
-                  title={translate(item.labelKey)}
+                  className={`flex flex-col items-center gap-1 px-2 py-1.5 rounded-md text-xs transition-colors min-w-[60px] text-center relative ${mobileActiveClasses}`}
                 >
                   <div className="relative">
                     <item.icon className="w-5 h-5" />
                   </div>
+                  <span className="whitespace-nowrap">{translate(item.labelKey)}</span>
                 </Link>
               );
             })}
@@ -265,7 +253,7 @@ export default function DashboardLayout({
         </div>
       </header>
 
-      <main className="flex-grow container mx-auto px-4 sm:px-6 py-4">
+      <main className="flex-grow container mx-auto px-4 sm:px-6 py-8">
         {children}
       </main>
     </div>

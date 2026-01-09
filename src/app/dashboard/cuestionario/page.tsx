@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { FileQuestion, Sparkles, Download, Newspaper, Network, ClipboardList, BookOpen, Loader2 } from 'lucide-react';
 import { BookCourseSelector } from '@/components/common/book-course-selector';
-import { generateQuiz as generateQuizClient } from '@/lib/ai-service-client';
+import { generateQuiz } from '@/ai/flows/generate-quiz';
 import { analyzeSubjectTopics } from '@/ai/flows/analyze-subject-topics';
 import { TopicDescription } from '@/lib/topic-descriptions';
 import { useToast } from "@/hooks/use-toast";
@@ -23,32 +23,6 @@ import { useAuth } from '@/contexts/auth-context';
 // Cache para evitar regenerar el mismo quiz
 const quizCache = new Map<string, { quiz: string; timestamp: number }>();
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutos
-
-// Helper para formatear quiz como HTML
-function formatQuizAsHtml(quizData: any, language: string): string {
-  if (!quizData?.questions || !Array.isArray(quizData.questions)) {
-    return '<p>No se pudieron generar las preguntas.</p>';
-  }
-  
-  let html = `<h2 class="text-lg font-bold mb-4">${language === 'es' ? 'Cuestionario' : 'Quiz'}</h2>`;
-  
-  quizData.questions.forEach((q: any, idx: number) => {
-    html += `<div class="mb-4 p-3 bg-muted/50 rounded-lg">`;
-    html += `<p class="font-semibold mb-2">${idx + 1}. ${q.question}</p>`;
-    html += `<ul class="space-y-1 ml-4">`;
-    q.options?.forEach((opt: string, optIdx: number) => {
-      const isCorrect = optIdx === q.correctIndex;
-      html += `<li class="${isCorrect ? 'text-green-600 font-medium' : ''}">${String.fromCharCode(65 + optIdx)}) ${opt}${isCorrect ? ' ✓' : ''}</li>`;
-    });
-    html += `</ul>`;
-    if (q.explanation) {
-      html += `<p class="text-sm text-muted-foreground mt-2 italic">${q.explanation}</p>`;
-    }
-    html += `</div>`;
-  });
-  
-  return html;
-}
 
 export default function CuestionarioPage() {
   const { translate, language: currentUiLanguage } = useLanguage();
@@ -115,7 +89,7 @@ export default function CuestionarioPage() {
           setSubjectBookTitle(res.bookTitle || '');
           // Guardar las descripciones de temas si existen
           if (res.topicDescriptions) {
-            setTopicDescriptions(res.topicDescriptions as unknown as Record<string, TopicDescription>);
+            setTopicDescriptions(res.topicDescriptions);
           } else {
             setTopicDescriptions({});
           }
@@ -269,21 +243,16 @@ export default function CuestionarioPage() {
         ? topicDescriptions[selectedSubjectTopic].description 
         : undefined;
       
-      console.log('[Cuestionario] Usando servicio cliente directo');
-      
-      // Usar el servicio cliente directo (funciona en APK sin servidor)
-      const result = await generateQuizClient({
+      // Llamada única a Server Action - sin fallback API redundante
+      const result = await generateQuiz({
         bookTitle: selectedBook || selectedSubject,
         topic: currentTopic,
-        topicDescription: topicDesc,
-        questionCount: 10,
+        topicDescription: topicDesc, // Pasar la descripción del tema para orientación
+        courseName: selectedCourse || "General", // Pasar el curso para contenido apropiado a la edad
         language: currentUiLanguage,
-        course: selectedCourse,
       });
       
-      // Formatear resultado como HTML para mostrar
-      const quizHtml = formatQuizAsHtml(result, currentUiLanguage);
-      setQuizResult(quizHtml);
+      setQuizResult(result.quiz);
       
       // Guardar en caché
       saveToCache(cacheKey, result.quiz);
@@ -365,13 +334,14 @@ export default function CuestionarioPage() {
   return (
     <div className="flex flex-col items-center text-center">
       <Card className="w-full max-w-lg shadow-lg">
-        <CardHeader className="py-2 pb-1">
-          <CardTitle className="text-base font-bold font-headline flex items-center justify-center gap-2">
-            <FileQuestion className="w-4 h-4 text-cyan-500 dark:text-cyan-400" />
-            {translate('quizPageTitle')}
-          </CardTitle>
+        <CardHeader className="items-center">
+          <FileQuestion className="w-10 h-10 text-cyan-500 dark:text-cyan-400 mb-3" />
+          <CardTitle className="text-3xl font-bold font-headline">{translate('quizPageTitle')}</CardTitle>
+          <CardDescription className="mt-2 text-muted-foreground max-w-2xl">
+            {translate('quizPageSub')}
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3 pt-0">
+        <CardContent className="space-y-6">
 
           <BookCourseSelector
             selectedCourse={selectedCourse}
@@ -385,52 +355,88 @@ export default function CuestionarioPage() {
             onSubjectChange={setSelectedSubject}
           />
 
-          {/* Sección compacta de temas */}
+          {/* Sección automática de temas desde el libro de la asignatura seleccionada */}
           {selectedCourse && selectedSubject && (
-            <div className="space-y-1 p-2 border border-cyan-500/30 rounded-lg bg-cyan-500/5">
+            <div className="space-y-3 p-4 border border-cyan-500/30 rounded-lg bg-cyan-500/5">
+              <div className="space-y-1">
+                <Label className="text-left block font-semibold text-cyan-600 dark:text-cyan-400">
+                  <BookOpen className="w-4 h-4 inline mr-2" />
+                  {subjectIcon} {translate('quizSubjectTopicsTitle') || 'Temas de la Asignatura'}
+                </Label>
+                {subjectBookTitle && (
+                  <p className="text-left text-xs text-muted-foreground">
+                    📚 {subjectBookTitle}
+                  </p>
+                )}
+              </div>
+
               {isAnalyzingSubject ? (
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                  Analizando...
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  {translate('quizAnalyzingSubject') || 'Analizando temas de la asignatura con IA...'}
                 </div>
               ) : subjectTopics.length > 0 ? (
-                <>
+                <div className="space-y-2">
+                  <Label className="text-left block text-sm">
+                    {translate('quizSelectTopic') || 'Selecciona un tema para generar el cuestionario:'}
+                  </Label>
                   <Select value={selectedSubjectTopic} onValueChange={handleSubjectTopicSelect}>
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger>
                       <SelectValue placeholder={translate('quizChooseTopic') || 'Elige un tema…'} />
                     </SelectTrigger>
                     <SelectContent className="select-accent-cyan">
                       {subjectTopics.map((t) => (
-                        <SelectItem key={t} value={t} className="text-xs">{t}</SelectItem>
+                        <SelectItem key={t} value={t}>
+                          {t}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  
+                  {/* Mostrar descripción del tema seleccionado */}
                   {selectedSubjectTopic && topicDescriptions[selectedSubjectTopic] && (
-                    <p className="text-[10px] text-cyan-600 dark:text-cyan-400 leading-tight px-1">
-                      {topicDescriptions[selectedSubjectTopic].description}
-                    </p>
+                    <div className="mt-3 p-3 bg-cyan-50 dark:bg-cyan-900/20 rounded-lg border border-cyan-200 dark:border-cyan-800">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-cyan-500">📖</span>
+                        <h4 className="font-semibold text-cyan-700 dark:text-cyan-300 text-sm">
+                          {translate('topicDescriptionLabel') || 'Descripción:'}
+                        </h4>
+                      </div>
+                      <p className="text-xs text-cyan-600 dark:text-cyan-400">
+                        {topicDescriptions[selectedSubjectTopic].description}
+                      </p>
+                    </div>
                   )}
-                </>
+                  
+                  <p className="text-left text-xs text-muted-foreground">
+                    💡 {translate('quizTopicHint') || 'El cuestionario incluirá preguntas variadas sobre el tema seleccionado.'}
+                  </p>
+                </div>
               ) : (
-                <p className="text-[10px] text-muted-foreground">Sin temas. Escribe manualmente.</p>
+                <p className="text-left text-xs text-muted-foreground">
+                  {translate('quizNoTopics') || 'No se encontraron temas. Puedes escribir el tema manualmente.'}
+                </p>
               )}
             </div>
           )}
 
-          <Textarea
-            id="quiz-topic-input"
-            rows={1}
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder={translate('quizTopicPlaceholder')}
-            className="text-xs h-8 min-h-[32px] py-1"
-            disabled={!selectedSubject}
-          />
+          <div className="space-y-2">
+            <Label htmlFor="quiz-topic-input" className="text-left block">{translate('quizTopicPlaceholder')}</Label>
+            <Textarea
+              id="quiz-topic-input"
+              rows={2}
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              placeholder={translate('quizTopicPlaceholder')}
+              className="text-base md:text-sm"
+              disabled={!selectedSubject}
+            />
+          </div>
           <Button
             onClick={handleGenerateQuiz}
             disabled={isLoading}
             className={cn(
-              "w-1/2 mx-auto font-semibold py-1 text-[10px] home-card-button-cyan",
+              "w-full font-semibold py-3 text-base md:text-sm home-card-button-cyan",
               "hover:brightness-110 hover:shadow-lg hover:scale-105 transition-all duration-200"
             )}
           >
@@ -457,21 +463,21 @@ export default function CuestionarioPage() {
             <div className="mt-8 pt-6 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <Button
                 onClick={handleDownloadQuizPdf}
-                className="font-semibold py-1.5 px-4 rounded-lg transition-colors home-card-button-cyan text-[10px] sm:text-xs"
+                className="font-semibold py-2 px-6 rounded-lg transition-colors home-card-button-cyan text-xs sm:text-sm"
               >
                 <Download className="mr-2 h-4 w-4" /> {translate('quizActionDownloadPdf')}
               </Button>
-              <Button asChild className="font-semibold py-1.5 px-4 rounded-lg transition-colors home-card-button-blue text-[10px] sm:text-xs">
+              <Button asChild className="font-semibold py-2 px-6 rounded-lg transition-colors home-card-button-blue text-xs sm:text-sm">
                 <Link href="/dashboard/resumen">
                   <Newspaper className="mr-2 h-4 w-4" /> {translate('quizActionCreateSummary')}
                 </Link>
               </Button>
-              <Button asChild className="font-semibold py-1.5 px-4 rounded-lg transition-colors home-card-button-yellow text-[10px] sm:text-xs">
+              <Button asChild className="font-semibold py-2 px-6 rounded-lg transition-colors home-card-button-yellow text-xs sm:text-sm">
                 <Link href="/dashboard/mapa-mental">
                   <Network className="mr-2 h-4 w-4" /> {translate('quizActionCreateMap')}
                 </Link>
               </Button>
-              <Button asChild className="font-semibold py-1.5 px-4 rounded-lg transition-colors home-card-button-purple text-[10px] sm:text-xs">
+              <Button asChild className="font-semibold py-2 px-6 rounded-lg transition-colors home-card-button-purple text-xs sm:text-sm">
                 <Link href="/dashboard/evaluacion">
                   <ClipboardList className="mr-2 h-4 w-4" /> {translate('quizActionCreateEval')}
                 </Link>

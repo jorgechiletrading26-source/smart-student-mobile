@@ -1296,13 +1296,13 @@ ${worstActsFormatted2}
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.92 }}
       >
-        {/* 🤖 NUEVO DISEÑO: Robot Kawaii Amigable - Tamaño reducido */}
+        {/* 🤖 NUEVO DISEÑO: Robot Kawaii Amigable */}
         <motion.div
-          className="relative w-10 h-12 flex items-center justify-center"
-          animate={{ y: bounce === 0 ? [0, -4, 0] : 0 }}
+          className="relative w-20 h-24 flex items-center justify-center"
+          animate={{ y: bounce === 0 ? [0, -8, 0] : 0 }}
           transition={{ duration: 1.2, ease: 'easeInOut' }}
         >
-          <div className="relative w-8 h-10">
+          <div className="relative w-16 h-20">
             {/* Cuerpo principal - Cápsula redondeada */}
             <motion.div
               className="absolute inset-0 bg-gradient-to-br from-blue-400 via-purple-500 to-pink-500 rounded-3xl shadow-2xl"
@@ -1318,16 +1318,16 @@ ${worstActsFormatted2}
             <div className="absolute inset-0 rounded-3xl ring-2 ring-white/30" />
             
             {/* Pantalla/Cara */}
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 w-6 h-5 bg-gradient-to-b from-cyan-100 to-blue-50 rounded-xl shadow-inner flex flex-col items-center justify-center gap-0.5 border border-white/40">
+            <div className="absolute top-6 left-1/2 -translate-x-1/2 w-12 h-10 bg-gradient-to-b from-cyan-100 to-blue-50 rounded-2xl shadow-inner flex flex-col items-center justify-center gap-1.5 border-2 border-white/40">
               {/* Ojos */}
-              <div className="flex gap-1.5 items-center">
+              <div className="flex gap-2.5 items-center">
                 <motion.div 
-                  className="w-1 h-1 bg-slate-800 rounded-full"
+                  className="w-2 h-2 bg-slate-800 rounded-full"
                   animate={isHovered ? { scaleY: [1, 0.2, 1] } : {}}
                   transition={{ duration: 0.3 }}
                 />
                 <motion.div 
-                  className="w-1 h-1 bg-slate-800 rounded-full"
+                  className="w-2 h-2 bg-slate-800 rounded-full"
                   animate={isHovered ? { scaleY: [1, 0.2, 1] } : {}}
                   transition={{ duration: 0.3 }}
                 />
@@ -1335,18 +1335,22 @@ ${worstActsFormatted2}
               
               {/* Boca sonriente */}
               <motion.div 
-                className="w-3 h-1 border-b border-slate-700 rounded-full"
+                className="w-6 h-2 border-b-2 border-slate-700 rounded-full"
                 animate={isHovered ? { scaleX: [1, 1.3, 1] } : {}}
                 transition={{ duration: 0.5 }}
               />
+              
+              {/* Mini luces decorativas */}
+              <div className="absolute top-1 right-1 w-1 h-1 bg-green-400 rounded-full" />
+              <div className="absolute top-1 left-1 w-1 h-1 bg-blue-400 rounded-full" />
             </div>
             
             {/* Antena superior */}
-            <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-px h-1.5 bg-gradient-to-t from-purple-400 to-pink-300" />
+            <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-0.5 h-3 bg-gradient-to-t from-purple-400 to-pink-300" />
             <motion.div 
-              className="absolute -top-2 left-1/2 -translate-x-1/2 w-1 h-1 bg-pink-400 rounded-full shadow-lg"
+              className="absolute -top-4 left-1/2 -translate-x-1/2 w-2 h-2 bg-pink-400 rounded-full shadow-lg"
               animate={{ 
-                boxShadow: ['0 0 5px rgba(244, 114, 182, 0.8)', '0 0 10px rgba(236, 72, 153, 0.9)', '0 0 5px rgba(244, 114, 182, 0.8)'],
+                boxShadow: ['0 0 10px rgba(244, 114, 182, 0.8)', '0 0 20px rgba(236, 72, 153, 0.9)', '0 0 10px rgba(244, 114, 182, 0.8)'],
                 scale: [1, 1.2, 1]
               }}
               transition={{ duration: 1.5, repeat: Infinity }}
@@ -1354,14 +1358,14 @@ ${worstActsFormatted2}
             
             {/* Brazos */}
             <motion.div 
-              className="absolute -left-0.5 top-5 w-1 h-2.5 bg-purple-400 rounded-full shadow-md"
+              className="absolute -left-1 top-10 w-1.5 h-5 bg-purple-400 rounded-full shadow-md"
               animate={{ 
                 rotate: isHovered ? [-20, 20, -20] : [-10, 10, -10]
               }}
               transition={{ duration: 1, repeat: Infinity }}
             />
             <motion.div 
-              className="absolute -right-0.5 top-5 w-1 h-2.5 bg-pink-400 rounded-full shadow-md"
+              className="absolute -right-1 top-10 w-1.5 h-5 bg-pink-400 rounded-full shadow-md"
               animate={{ 
                 rotate: isHovered ? [20, -20, 20] : [10, -10, 10]
               }}
@@ -1369,14 +1373,14 @@ ${worstActsFormatted2}
             />
             
             {/* Botones decorativos en el pecho */}
-            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-0.5">
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-1">
               <motion.div 
-                className="w-1 h-1 bg-yellow-300 rounded-full"
+                className="w-1.5 h-1.5 bg-yellow-300 rounded-full"
                 animate={{ opacity: [1, 0.5, 1] }}
                 transition={{ duration: 1, repeat: Infinity }}
               />
               <motion.div 
-                className="w-1 h-1 bg-green-300 rounded-full"
+                className="w-1.5 h-1.5 bg-green-300 rounded-full"
                 animate={{ opacity: [0.5, 1, 0.5] }}
                 transition={{ duration: 1, repeat: Infinity, delay: 0.5 }}
               />
@@ -1387,11 +1391,11 @@ ${worstActsFormatted2}
               {isHovered && (
                 <motion.div
                   initial={{ opacity: 0, y: 0, scale: 0.5 }}
-                  animate={{ opacity: 1, y: -5, scale: 1 }}
+                  animate={{ opacity: 1, y: -10, scale: 1 }}
                   exit={{ opacity: 0, y: 0, scale: 0.5 }}
-                  className="absolute -top-4 left-1/2 -translate-x-1/2"
+                  className="absolute -top-8 left-1/2 -translate-x-1/2"
                 >
-                  <Sparkles className="w-2 h-2 text-yellow-300 drop-shadow-lg" />
+                  <Sparkles className="w-4 h-4 text-yellow-300 drop-shadow-lg" />
                 </motion.div>
               )}
             </AnimatePresence>

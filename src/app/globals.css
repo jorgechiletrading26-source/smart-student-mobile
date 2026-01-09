@@ -9,34 +9,8 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Safe area support for mobile devices */
-:root {
-  --safe-area-inset-top: env(safe-area-inset-top, 0px);
-  --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-area-inset-left: env(safe-area-inset-left, 0px);
-  --safe-area-inset-right: env(safe-area-inset-right, 0px);
-}
-
-/* Base font size for mobile responsiveness */
-html {
-  font-size: 16px;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-}
-
 body {
   font-family: 'Inter', sans-serif;
-  font-size: 1rem;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-/* Prevent text from being too large on mobile */
-@media (max-width: 640px) {
-  html {
-    font-size: 14px;
-  }
 }
 
 /* Estilos personalizados para scrollbars */
@@ -485,7 +459,7 @@ html.dark.theme-accent-rose {
 
 /* For buttons on home cards and main action buttons on feature pages */
 .home-card-button {
-  @apply w-4/5 font-semibold py-1 px-2 rounded-lg border-transparent hover:border-transparent; 
+  @apply w-full font-semibold py-2 px-6 rounded-lg border-transparent hover:border-transparent; 
 }
 
 /* GREEN BUTTON (Digital Library) - Bounce and Glow Effect */

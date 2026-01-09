@@ -865,14 +865,6 @@ export default function SlidesPage() {
 
       console.log('📡 API response status:', response.status, response.statusText);
 
-      // Verificar el tipo de contenido de la respuesta
-      const contentType = response.headers.get('content-type');
-      if (!contentType || !contentType.includes('application/json')) {
-        const textResponse = await response.text();
-        console.error('[Slides] Non-JSON response received:', textResponse.substring(0, 200));
-        throw new Error('El servidor no respondió correctamente. Por favor, intenta de nuevo más tarde.');
-      }
-
       if (!response.ok) {
         const errorText = await response.text();
         console.error('❌ API Error Response:', errorText);
@@ -3123,15 +3115,6 @@ export default function SlidesPage() {
                           language: (language === 'en' ? 'en' : 'es')
                         })
                       });
-                      
-                      // Verificar el tipo de contenido de la respuesta
-                      const editContentType = response.headers.get('content-type');
-                      if (!editContentType || !editContentType.includes('application/json')) {
-                        const textResponse = await response.text();
-                        console.error('[Slides Edit] Non-JSON response received:', textResponse.substring(0, 200));
-                        throw new Error('El servidor no respondió correctamente. Por favor, intenta de nuevo más tarde.');
-                      }
-                      
                       if (!response.ok) {
                         const t = await response.text();
                         throw new Error(t || `HTTP ${response.status}`);

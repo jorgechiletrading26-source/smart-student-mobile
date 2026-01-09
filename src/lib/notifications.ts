@@ -838,9 +838,12 @@ export class TaskNotificationManager {
     // 🔧 USAR LA MISMA LÓGICA QUE EN LA PÁGINA DE TAREAS PARA COMPATIBILIDAD COMPLETA
     const allUsers: any[] = JSON.parse(localStorage.getItem('smart-student-users') || '[]');
     const studentAssignments: any[] = JSON.parse(localStorage.getItem('smart-student-student-assignments') || '[]');
+    const currentYear = new Date().getFullYear();
+    const studentsForYear: any[] = JSON.parse(localStorage.getItem(`smart-student-students-${currentYear}`) || '[]');
     
     console.log(`� [getStudentsInCourse] Total users in system: ${allUsers.length}`);
     console.log(`📋 [getStudentsInCourse] Total student assignments: ${studentAssignments.length}`);
+    console.log(`📋 [getStudentsInCourse] Students for year ${currentYear}: ${studentsForYear.length}`);
     
     // 🔧 NUEVA LÓGICA: Usar getCourseDataFromCombinedId para manejar IDs combinados
     const courseData = this.getCourseDataFromCombinedId(course);
@@ -853,14 +856,54 @@ export class TaskNotificationManager {
     const { courseId, sectionId } = courseData;
     console.log(`� [getStudentsInCourse] Parsed course - CourseId: ${courseId}, SectionId: ${sectionId}`);
     
-    // Obtener estudiantes asignados a este curso y sección específicos
+    // 🆕 MÉTODO PRINCIPAL: Usar smart-student-students-{year} que tiene sectionId
+    if (studentsForYear.length > 0 && sectionId) {
+      let estudiantesEncontrados = studentsForYear.filter((s: any) => 
+        String(s.sectionId) === String(sectionId)
+      );
+      console.log(`🎯 [MÉTODO PRINCIPAL] Estudiantes por sectionId "${sectionId}": ${estudiantesEncontrados.length}`);
+      
+      // Fallback: buscar por courseId
+      if (estudiantesEncontrados.length === 0) {
+        estudiantesEncontrados = studentsForYear.filter((s: any) => 
+          String(s.courseId) === String(courseId)
+        );
+        console.log(`🔍 [MÉTODO PRINCIPAL] Fallback por courseId "${courseId}": ${estudiantesEncontrados.length}`);
+      }
+      
+      // Fallback: buscar por nombre de sección
+      if (estudiantesEncontrados.length === 0) {
+        const sections = JSON.parse(localStorage.getItem('smart-student-sections') || '[]');
+        const section = sections.find((s: any) => s.id === sectionId);
+        if (section?.name) {
+          estudiantesEncontrados = studentsForYear.filter((s: any) => 
+            s.sectionName === section.name || s.section === section.name
+          );
+          console.log(`🔍 [MÉTODO PRINCIPAL] Fallback por sectionName "${section.name}": ${estudiantesEncontrados.length}`);
+        }
+      }
+      
+      if (estudiantesEncontrados.length > 0) {
+        const resultado = estudiantesEncontrados.map((estudiante: any) => ({
+          username: estudiante.username || estudiante.rut || `student-${estudiante.id}`,
+          displayName: estudiante.displayName || estudiante.name || estudiante.username || 'Estudiante',
+          id: estudiante.id // 🆕 Incluir ID para emails
+        }));
+        
+        console.log(`✅ [MÉTODO PRINCIPAL] Encontrados ${resultado.length} estudiantes por students-year`);
+        resultado.forEach((e, i) => console.log(`   ${i + 1}. ${e.username} (${e.displayName}) ID: ${e.id}`));
+        return resultado;
+      }
+    }
+    
+    // MÉTODO LEGACY: Obtener estudiantes asignados a este curso y sección específicos
     const assignedStudentIds = studentAssignments
       .filter((assignment: any) => 
         assignment.courseId === courseId && assignment.sectionId === sectionId
       )
       .map((assignment: any) => assignment.studentId);
     
-    console.log(`🎯 [getStudentsInCourse] Student IDs assigned to course-section: ${assignedStudentIds.length}`, assignedStudentIds);
+    console.log(`🎯 [MÉTODO LEGACY] Student IDs assigned to course-section: ${assignedStudentIds.length}`, assignedStudentIds);
     
     // Obtener datos completos de los estudiantes asignados
     const studentsInCourse = assignedStudentIds
@@ -876,7 +919,7 @@ export class TaskNotificationManager {
       })
       .filter((student: any): student is {username: string, displayName: string} => student !== null);
     
-    console.log(`🎯 [getStudentsInCourse] Students found in "${course}": ${studentsInCourse.length}`);
+    console.log(`🎯 [MÉTODO LEGACY] Students found in "${course}": ${studentsInCourse.length}`);
     studentsInCourse.forEach((student, index) => {
       console.log(`   ${index + 1}. ${student.username} (${student.displayName})`);
     });
@@ -910,7 +953,33 @@ export class TaskNotificationManager {
       console.log(`[getCourseDataFromCombinedId] ⚠️ ID simple detectado: "${combinedId}"`);
       console.warn(`[getCourseDataFromCombinedId] ⚠️ ID simple puede causar notificaciones incorrectas`);
       
-      // 🚨 NUEVA VALIDACIÓN: Solo proceder si hay UNA ÚNICA sección para este curso
+      // 🆕 MÉTODO PRINCIPAL: Buscar en students-year primero
+      const currentYear = new Date().getFullYear();
+      const studentsForYear = JSON.parse(localStorage.getItem(`smart-student-students-${currentYear}`) || '[]');
+      
+      if (studentsForYear.length > 0) {
+        // Buscar secciones únicas para este courseId en students-year
+        const studentsWithCourse = studentsForYear.filter((s: any) => 
+          String(s.courseId) === String(combinedId)
+        );
+        
+        if (studentsWithCourse.length > 0) {
+          const uniqueSections = [...new Set(studentsWithCourse.map((s: any) => s.sectionId).filter(Boolean))];
+          
+          if (uniqueSections.length === 1) {
+            const sectionId = uniqueSections[0] as string;
+            console.log(`[getCourseDataFromCombinedId] ✅ [STUDENTS-YEAR] Solo una sección encontrada: "${sectionId}"`);
+            return { courseId: combinedId, sectionId };
+          } else if (uniqueSections.length > 1) {
+            console.warn(`[getCourseDataFromCombinedId] ⚠️ Múltiples secciones en students-year: ${uniqueSections.join(', ')}`);
+            // Usar la primera sección (puede no ser ideal pero permite continuar)
+            const sectionId = uniqueSections[0] as string;
+            return { courseId: combinedId, sectionId };
+          }
+        }
+      }
+      
+      // MÉTODO LEGACY: Buscar en student-assignments
       const studentAssignments = JSON.parse(localStorage.getItem('smart-student-student-assignments') || '[]');
       const assignmentsForCourse = studentAssignments.filter((assignment: any) => assignment.courseId === combinedId);
       
@@ -1972,7 +2041,7 @@ export class TaskNotificationManager {
         return false;
       }
       
-      console.log(`📋 [checkStudentAssignmentToTask] Tarea "${task.title}" asignada a: ${task.assignedTo}, curso: ${task.course || task.courseSectionId}`);
+      console.log(`📋 [checkStudentAssignmentToTask] Tarea "${task.title}" asignada a: ${task.assignedTo}, curso: ${task.course || task.courseSectionId}, sectionId: ${task.sectionId}`);
       
       // Si la tarea está asignada a estudiantes específicos
       if (task.assignedTo === 'student' && task.assignedStudentIds) {
@@ -1984,13 +2053,46 @@ export class TaskNotificationManager {
       // Si la tarea está asignada a todo el curso
       if (task.assignedTo === 'course') {
         const taskCourseId = task.courseSectionId || task.course;
+        const taskSectionId = task.sectionId;
         
-        if (!taskCourseId) {
-          console.log(`⚠️ [checkStudentAssignmentToTask] Tarea sin courseId definido`);
+        if (!taskCourseId && !taskSectionId) {
+          console.log(`⚠️ [checkStudentAssignmentToTask] Tarea sin courseId ni sectionId definido`);
           return false;
         }
         
-        // Obtener información del estudiante
+        // 🆕 MÉTODO PRINCIPAL: Usar smart-student-students-{year} con sectionId
+        const currentYear = new Date().getFullYear();
+        const studentsForYear = JSON.parse(localStorage.getItem(`smart-student-students-${currentYear}`) || '[]');
+        
+        if (studentsForYear.length > 0) {
+          // Buscar al estudiante actual en students-year
+          const studentInYear = studentsForYear.find((s: any) => 
+            s.id === studentId || s.username === studentUsername
+          );
+          
+          if (studentInYear) {
+            // Si la tarea tiene sectionId directo, comparar
+            if (taskSectionId) {
+              const isInSameSection = String(studentInYear.sectionId) === String(taskSectionId);
+              console.log(`🎯 [MÉTODO PRINCIPAL] Estudiante sectionId: "${studentInYear.sectionId}", tarea sectionId: "${taskSectionId}": ${isInSameSection ? '✅' : '❌'}`);
+              if (isInSameSection) return true;
+            }
+            
+            // Extraer sectionId del courseSectionId si no hay sectionId directo
+            if (taskCourseId && taskCourseId.includes('-') && taskCourseId.length > 40) {
+              const courseData = this.getCourseDataFromCombinedId(taskCourseId);
+              if (courseData) {
+                const isInSameSection = String(studentInYear.sectionId) === String(courseData.sectionId);
+                console.log(`🎯 [MÉTODO PRINCIPAL] Estudiante sectionId: "${studentInYear.sectionId}", extraído: "${courseData.sectionId}": ${isInSameSection ? '✅' : '❌'}`);
+                if (isInSameSection) return true;
+              }
+            }
+          } else {
+            console.log(`⚠️ [MÉTODO PRINCIPAL] Estudiante ${studentUsername} no encontrado en students-${currentYear}`);
+          }
+        }
+        
+        // MÉTODO LEGACY: Obtener información del estudiante de users
         const usersText = localStorage.getItem('smart-student-users');
         const allUsers = usersText ? JSON.parse(usersText) : [];
         const studentData = allUsers.find((u: any) => u.id === studentId || u.username === studentUsername);
@@ -2000,43 +2102,45 @@ export class TaskNotificationManager {
           return false;
         }
         
-        // Verificar usando el sistema de asignaciones dinámicas
+        // Verificar usando el sistema de asignaciones dinámicas (si existe)
         const studentAssignments = JSON.parse(localStorage.getItem('smart-student-student-assignments') || '[]');
         
-        // Obtener cursos y secciones disponibles
-        const courses = JSON.parse(localStorage.getItem('smart-student-courses') || '[]');
-        const sections = JSON.parse(localStorage.getItem('smart-student-sections') || '[]');
-        
-        // Buscar los datos del curso de la tarea
-        const availableCourses: any[] = [];
-        courses.forEach((course: any) => {
-          const courseSections = sections.filter((s: any) => s.courseId === course.id);
-          courseSections.forEach((section: any) => {
-            availableCourses.push({
-              id: `${course.id}-${section.id}`,
-              courseId: course.id,
-              sectionId: section.id,
-              name: `${course.name} Sección ${section.name}`
+        if (studentAssignments.length > 0) {
+          // Obtener cursos y secciones disponibles
+          const courses = JSON.parse(localStorage.getItem('smart-student-courses') || '[]');
+          const sections = JSON.parse(localStorage.getItem('smart-student-sections') || '[]');
+          
+          // Buscar los datos del curso de la tarea
+          const availableCourses: any[] = [];
+          courses.forEach((course: any) => {
+            const courseSections = sections.filter((s: any) => s.courseId === course.id);
+            courseSections.forEach((section: any) => {
+              availableCourses.push({
+                id: `${course.id}-${section.id}`,
+                courseId: course.id,
+                sectionId: section.id,
+                name: `${course.name} Sección ${section.name}`
+              });
             });
           });
-        });
-        
-        const taskCourseData = availableCourses.find((c: any) => c.id === taskCourseId);
-        
-        if (taskCourseData) {
-          const { sectionId, courseId: actualCourseId } = taskCourseData;
           
-          // Verificar si el estudiante está asignado al mismo curso Y sección
-          const isAssignedToTaskSection = studentAssignments.some((assignment: any) => 
-            assignment.studentId === studentId && 
-            assignment.sectionId === sectionId && 
-            assignment.courseId === actualCourseId
-          );
+          const taskCourseData = availableCourses.find((c: any) => c.id === taskCourseId);
           
-          console.log(`🏫 [checkStudentAssignmentToTask] Verificando curso ${actualCourseId} sección ${sectionId}: ${isAssignedToTaskSection ? '✅' : '❌'}`);
-          
-          if (isAssignedToTaskSection) {
-            return true;
+          if (taskCourseData) {
+            const { sectionId, courseId: actualCourseId } = taskCourseData;
+            
+            // Verificar si el estudiante está asignado al mismo curso Y sección
+            const isAssignedToTaskSection = studentAssignments.some((assignment: any) => 
+              assignment.studentId === studentId && 
+              assignment.sectionId === sectionId && 
+              assignment.courseId === actualCourseId
+            );
+            
+            console.log(`🏫 [LEGACY] Verificando curso ${actualCourseId} sección ${sectionId}: ${isAssignedToTaskSection ? '✅' : '❌'}`);
+            
+            if (isAssignedToTaskSection) {
+              return true;
+            }
           }
         }
         
